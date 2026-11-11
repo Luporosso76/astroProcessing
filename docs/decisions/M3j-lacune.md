@@ -1,6 +1,6 @@
 # Lacune di M3.j: domande aperte per il coordinatore
 
-Stato: **APERTE**, salvo L14 (decisa dal coordinatore, `docs/decisions/M3-interfacce.md` punti 10 e 18), L6 e L12 (decise dal coordinatore, punto 29). Per ognuna fatti, opzioni e raccomandazione. Le decide il coordinatore prima di J0, con le regole di `AGENTS.md` (decisione tecnica dopo le evidenze, registrata qui). Nessuna richiede l'utente: non toccano GUI, licenze, costi o credenziali. Edit ed eventi sono dati del core, senza interfaccia. Interfacce riconciliate con `docs/decisions/M3-interfacce.md` (punti 1-53) e con le richieste delle altre slice: sezione «Riconciliazione delle interfacce» in fondo. Le scelte marcate «da decidere prima dell'unità del contratto» (L1, ricostruzione della catena; L13, profondità della risoluzione della ricetta) bloccano J0. L8 e L11 sono raccomandazioni aperte: nessuna decisione registrata in `docs/decisions/M3-interfacce.md` né qui.
+Stato: **APERTE**, salvo L14 (decisa dal coordinatore, `docs/decisions/M3-interfacce.md` punti 10 e 18), L6 e L12 (decise dal coordinatore, punto 29) e L3 (A, decisa dal coordinatore, punto 55 b). Per ognuna fatti, opzioni e raccomandazione. Le decide il coordinatore prima di J0, con le regole di `AGENTS.md` (decisione tecnica dopo le evidenze, registrata qui). Nessuna richiede l'utente: non toccano GUI, licenze, costi o credenziali. Edit ed eventi sono dati del core, senza interfaccia. Interfacce riconciliate con `docs/decisions/M3-interfacce.md` (punti 1-65) e con le richieste delle altre slice: sezione «Riconciliazione delle interfacce» in fondo. Le scelte marcate «da decidere prima dell'unità del contratto» (L1, ricostruzione della catena; L13, profondità della risoluzione della ricetta) bloccano J0. L8 e L11 sono raccomandazioni aperte: nessuna decisione registrata in `docs/decisions/M3-interfacce.md` né qui.
 
 Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§7.12, §7.13, §7.14, §10.12, §11.11, §14.3, registro dell'appendice D); `docs/contracts/ADR-03-pixel-maschere.md`, `ADR-04-persistenza.md`, `ADR-05-dag-provenance.md`, `ADR-06-budget-scheduler.md`, `ADR-09-algoritmi.md`, `ADR-17-varianza.md`, `BASE-confini.md`; bozze `plans/M3e.md`, `M3f.md`, `M3g.md`, `M3h.md`, `M3i.md`, `M3k.md` e i rispettivi file di lacune nei worktree `m3<y>-plan` (sola lettura); decisioni del coordinatore `docs/decisions/M3-interfacce.md`; codice del checkout principale all'albero `2f4d34e`, sola lettura. Nessun file `C-11`, `C-09`, `C-04`, `ADR-10` esiste in `docs/contracts/` (cercato con `ls docs/contracts/`).
 
@@ -75,6 +75,8 @@ Con D il job del nodo `n` legge l'artefatto del nodo `n − 1`; se manca (recove
 
 ## L3. Formato dell'artefatto raster
 
+**Stato: DECISA dal coordinatore** (`docs/decisions/M3-interfacce.md` punto 55 b): opzione A, nessun formato della maschera registrato in `input_formats()`; M3.i, M3.l, M3.m e M3.n si allineano.
+
 **Domanda.** Come si scrive il raster della maschera fra un nodo e l'altro?
 
 **Fatti.**
@@ -90,7 +92,7 @@ Con D il job del nodo `n` legge l'artefatto del nodo `n − 1`; se manca (recove
 
 **Raccomandazione: A.** Nessun confine toccato e nessun lettore nuovo da proteggere (NFR-SEC-01); un raster con bit di invalidità o varianza è uno stop di J2. C cambia il lettore condiviso senza bisogno; B aggiunge un lettore.
 
-Conseguenza per i consumatori: la bozza di M3.i (E5, `plans/M3i.md` §3, E5) si aspetta il formato della maschera registrato in `input_formats()`. Con A non nasce un formato nuovo: la maschera si legge dalla voce FITS già registrata in `input_formats()`, come ogni artefatto letto da un job (decisione 14), con la conversione controllata di J2; un artefatto maschera si distingue da un'immagine per il ruolo (ingresso nominato `mask` del consumatore, citato da `mask_ref`) e per l'operatore del nodo citato (`mask.*`, altrimenti `mask.ref_not_mask`). Divergenza 1 di §3 del piano.
+Conseguenza per i consumatori: la bozza di M3.i (E5, `plans/M3i.md` §3, E5) si aspetta il formato della maschera registrato in `input_formats()`. Con A non nasce un formato nuovo: la maschera si legge dalla voce FITS già registrata in `input_formats()`, come ogni artefatto letto da un job (decisione 14), con la conversione controllata di J2; un artefatto maschera si distingue da un'immagine per il ruolo (ingresso nominato `mask` del consumatore, citato da `mask_ref`) e per l'operatore del nodo citato (`mask.*`, altrimenti `mask.ref_not_mask`). Divergenza 1 di §3 del piano, chiusa.
 
 ---
 
@@ -179,6 +181,8 @@ Conseguenza per i consumatori: la bozza di M3.i (E5, `plans/M3i.md` §3, E5) si 
 
 ## L8. Politica di riordino
 
+**Blocca** F-ANA-04.a di M3.r (sua L18, riordino con P-REORDER: legame relativo e controllo alla pubblicazione del candidato); da decidere prima di R0a di M3.r e di J10 di M3.j.
+
 **Domanda.** Come si rappresenta la politica di una maschera nel consumatore e che cosa succede dopo un riordino?
 
 **Fatti.**
@@ -205,7 +209,7 @@ Conseguenza per i consumatori: la bozza di M3.i (E5, `plans/M3i.md` §3, E5) si 
 
 **Fatti.**
 - §7.12 invariante 14: «Un asset utente non viene eliminato dalla garbage collection della cache». C-11 campo 10: «Asset mancante: nodo invalido».
-- Recovery (ADR-04.a righe 85-94): file senza riga eliminati; riga con file mancante → `present = 0`, «nodo da ricostruire». Nessuna garbage collection della cache esiste oggi (ADR-06, «Fuori»).
+- Recovery (ADR-04.a righe 85-94): file senza riga eliminati; riga con file mancante → `present = 0`, «nodo da ricostruire». Nessuna garbage collection della cache esiste oggi (ADR-06, «Fuori»); la garbage collection con lease degli asset è un limite dichiarato del prodotto, senza slice assegnata (deciso dal coordinatore, punto 55 a).
 - Il raster derivato è bit-esatto: ricalcolato dallo stesso nodo sorgente dà lo stesso digest (G-MASK, T-M3J-PERS-01).
 
 **Opzioni.**
@@ -239,13 +243,15 @@ Conseguenze nel piano: il criterio di T-M3J-ASSET-01 (test del gate) è legato a
 
 ## L11. Interfaccia di consumo e varianza della fusione
 
+**Blocca** C-09 campo 7 di M3.k (K0), DN8 di M3.l, SH4 e SH5a/SH5b di M3.m, R4 ed E7 di M3.o; da decidere prima di J0 di M3.j e, per le altre slice, prima di K0 (M3.k), DN0 (M3.l), SH0 (M3.m) e O0a (M3.o).
+
 **Domanda.** Che cosa offre M3.j ai consumatori (i, l, m, n, o): solo primitive, un operatore di fusione, o entrambi? Che varianza ha la fusione?
 
 **Fatti.**
 - C-11 campo 1: la maschera pesa un effetto fotografico. Gli usi dei consumatori differiscono: selezione dei campioni fuori dalle maschere (C-08, ADR-09.b §b.2 riga i), contrasto locale con maschera di protezione (riga m), maschere nella deconvoluzione (§11.11, riga «Deconvoluzione selezionata»).
 - **Applicazione con maschera degli operatori di M3.k** (C-09 campo 7: «applicazione con maschera, protezione stelle, maschera di luminanza»): la bozza di M3.k la esclude e la rinvia a M3.j (`plans/M3k.md` §1, «Fuori», e §14, rinvii). Senza un operatore in M3.j, stretch e curve con maschera non stanno in nessuna slice.
 - ADR-17.b §b.1 (righe 115-135): righe esatte con pesi fissati, `fixed_weight_approximation` con pesi dipendenti dai dati, regola della catena per le righe di una catena. §b.7: per un passo per pixel, riga di `z_p` = `f'(y_p)` volte la riga di `y_p`. M3.k offre le righe della propria uscita (OK2, `plans/M3k.md` §3, OK2).
-- Fusione `y = x + m (z − x)` con `m` fissata: è lineare in `(x, z)`, quindi la sua riga è esatta, `ρ_y = (1 − m)·ρ_x + m·ρ_z`, e `Var(y_p) = Σ_s ρ_{y_p,s}² v_s` contiene già la covarianza fra `x` e `z` attraverso le sorgenti comuni. Per `z = f(x)` per pixel e per canale: `Var(y) = ((1 − m) + m f'(x))² Var(x)`. Un limite superiore (Cauchy–Schwarz) non serve quando le righe ci sono.
+- Fusione `y = x + m (z − x)` con `m` fissata: è lineare in `(x, z)`, quindi la sua riga è esatta, `ρ_y = (1 − m)·ρ_x + m·ρ_z`, e `Var(y_p) = Σ_s ρ_{y_p,s}² v_s` contiene già la covarianza fra `x` e `z` attraverso le sorgenti comuni. Per `z = f(x)` per pixel e per canale: `Var(y) = ((1 − m) + m f'(x))² Var(x)`. Un limite superiore (Cauchy–Schwarz) non serve quando le righe ci sono. Per ingressi che discendono da una pila la covarianza `Cov(x_p, z_p)` e quelle fra pixel vengono dal fornitore H7c di M3.h (offerta O6), che contiene il termine dei master comuni; G7 da solo vale per le catene senza pila (deciso dal coordinatore, punto 65 b).
 - ADR-17.b §b.1 definisce le sorgenti (campioni dei light e dei master della calibrazione, immagini importate `independent`) e chiede `variance.fixed_weight_approximation` quando i pesi dipendono dai dati. Una maschera la cui lineage condivide almeno una sorgente con quella di `x` o di `z` dipende dagli stessi dati: derivata da `x`, da `z` (per esempio luminanza dell'uscita stirata) o da un ramo fratello della stessa pila. Allora `m` non è costante: riga a pesi congelati e codice (ADR-03.b §b.13). Una maschera dipinta o derivata da un'immagine indipendente non condivide sorgenti: riga esatta, nessun codice.
 - Con `z` funzione per pixel di `x` (curve per canale e mescolamenti di §b.7): `y_p = (1 − m)·x_p + m·f(x_p)`, Jacobiano `J_y = (1 − m)·I + m·J_p`, `Cov(y_p) = J_y Σ_p J_yᵀ` col solo blocco del pixel; la riga di `y_p` è `J_y` volte la riga di `x_p`: la riga di `z_p` è `J_p` volte quella di `x_p` (§b.7), quindi `ρ_y = (1 − m)·ρ_x + m·J_p·ρ_x = J_y·ρ_x` e `Σ_s ρ_y ρ_yᵀ v_s = J_y (Σ_s ρ_x ρ_xᵀ v_s) J_yᵀ = J_y Σ_p J_yᵀ`. Serve il riferimento solo con `z` spaziale o di un altro ramo, dove entrano le covarianze fra pixel o fra rami.
 - ADR-17.b §b.8: un operatore che richiede il riferimento e non lo ha si ferma con `unsupported`, `var.marginal_input`.
@@ -351,7 +357,7 @@ Conseguenze nel piano: il criterio di T-M3J-ASSET-01 (test del gate) è legato a
 
 ## Riconciliazione delle interfacce
 
-Fonti: `docs/decisions/M3-interfacce.md` (punti 1-53) e le sezioni delle interfacce dei piani delle altre slice (worktree `m3<y>-plan`, sola lettura; M3.r e M3.s citate per sezione e unità). Si toccano solo le interfacce; nessuna scelta delle lacune è riaperta. Le citazioni degli altri piani per numero di riga sono sostituite da sezione e unità (piano e lacune).
+Fonti: `docs/decisions/M3-interfacce.md` (punti 1-65) e le sezioni delle interfacce dei piani delle altre slice (worktree `m3<y>-plan`, sola lettura; M3.r e M3.s citate per sezione e unità). Si toccano solo le interfacce; nessuna scelta delle lacune è riaperta. Le citazioni degli altri piani per numero di riga sono sostituite da sezione e unità (piano e lacune).
 
 **Punti applicati**
 
@@ -360,7 +366,7 @@ Fonti: `docs/decisions/M3-interfacce.md` (punti 1-53) e le sezioni delle interfa
 - Punto 10: tolto il tetto fisso di quattro unità attive; vale la regola del carico (piano §5, «Parallelismo»).
 - Punto 16: `mask.apply` con piano presente e portata assente si ferma prima di ogni calcolo (propaga la varianza, quindi deve scrivere una portata); il generatore di oggetto usa `σ` per pixel in ogni portata, assente compresa, perché non propaga varianza (piano §3, «Offerte»; §6, riga «Varianza di `mask.apply`»; J7; J11; T-M3J-APPLY-01; L11, fatti).
 - Punto 23 e 29: già applicati (J6a, J9a, L12); aggiunto il caso della pila `median` o `winsorized`, su cui `stack.stars` si ferma con `var.marginal_input` (O5 di M3.h) e la maschera stellare non si genera (piano §3, riga «M3.h (O5…)»; J6a).
-- Punto 27 e 29: J7 usa il solo valore del fondo di E5 su ogni immagine lineare, già applicato; la divergenza 6 resta aperta in `plans/M3e.md` §7.1 (piano §3).
+- Punto 27 e 29: J7 usa il solo valore del fondo di E5 su ogni immagine lineare, già applicato; la divergenza 6 è chiusa in `plans/M3e.md` §7.1 (E5, piano §3).
 - Punto 28: oracle delle righe e del blocco del pixel scritti nel test, senza librerie esterne (piano J1b).
 - Punto 32: i due comandi `trace.py check` scritti per esteso anche nell'unità di chiusura J12 (già nel §9, punto 6).
 - Punto 34: test rossi nel ramo della loro unità, fusi solo col codice che li rende verdi (piano §2; §5, fase 0, fase 4 e «Parallelo davvero»).
@@ -370,6 +376,9 @@ Fonti: `docs/decisions/M3-interfacce.md` (punti 1-53) e le sezioni delle interfa
 - Punto 47 a: i punti 10 e 18 si leggono per unità; conferma la tabella del piano §2 (J2…J5b, J8a, J8b, J10 dopo M3.a; J7 dopo M3.e; J6a dopo M3.h; il resto dopo M3.k) e la regola sui punti di estensione ad aggiunta in blocco (`job_types.cpp`, dichiarazioni in `image.hpp`, `CMakeLists.txt`, matrice, `tools/check.sh`, sezioni «Estensione M3.j» di ADR-04 e ADR-06), mentre le tabelle ordinate seguono i punti 36 e 45 (piano §2, «Confini condivisi», primo punto; L14).
 - Punto 48 a: il codice di protezione dell'antenato lineare nasce in un'unità piccola di M3.l fusa presto; per M3.j non cambia nulla, perché `mask.apply` lo propaga con `merge_measure` senza nominarlo.
 - Punto 51 b: `stack.stars` accetta anche la pila `rgb`; la maschera stellare resta un piano solo (ADR-03.b §b.7), nessuna modifica.
+- Punto 55 a: garbage collection con lease degli asset = limite dichiarato del prodotto, senza slice assegnata (piano §3, divergenza 8; §12, rinvii; qui L9). Punto 55 b: L3 = A (piano §3, divergenza 1; §8, L3; qui L3).
+- Punto 63 b: il campo del piano di memoria nella voce del registro lo aggiunge alla base un'unità anticipata di M3.k; J9a lo riempie per `mask.derive` (piano §2, tabella e «Confini condivisi»; J9a).
+- Punto 65 a: catena `operations.*` d → g → h → k → j → i → l → m (piano §2, «Confini condivisi»). Punto 65 b: J11 ottiene la covarianza da H7c di M3.h (O6) per gli ingressi che discendono da una pila, caso a master comuni in J1b e T-M3J-APPLY-01 (piano §2 e §3; J1b; J11; qui L11).
 - Punti 4, 8, 9, 14, 46, 49, 50, 52, 53: verificati, nessuna modifica (coordinate in base 0 in J0; lista `astro.stars.v1` letta col confine `json` di E4j; scheletro della mappa e voce in `tools/check.sh` in J0; l'artefatto WCS non riguarda M3.j).
 
 **Richieste delle altre slice accolte**
@@ -383,7 +392,6 @@ Fonti: `docs/decisions/M3-interfacce.md` (punti 1-53) e le sezioni delle interfa
 
 **Richieste non accolte o da decidere**
 
-- M3.l (§3, riga «M3.j (offerte)»; DN10) e M3.n (§3, X10; N11): formato della maschera registrato in `input_formats()`. Contraddice L3 A di questo piano (raster FITS mono f32 letto dalla voce FITS esistente, decisione 14); M3.i e M3.m si sono già allineate. Non accolta: divergenza 1 del piano §3.
-- M3.r (L10 della sua bozza): non prende la garbage collection con lease degli asset che questo piano le rinvia (§12). Posizioni: M3.j la rinvia a M3.r con ADR-04.b; M3.r chiede un ID P0 che la richieda, altrimenti un rinvio con ID scelto dal coordinatore. Da decidere dal coordinatore (divergenza 8 del piano §3).
+- Chiuse dal coordinatore: formato della maschera (punto 55 b, L3 A; M3.l e M3.n si sono allineate; divergenza 1 del piano §3) e garbage collection con lease degli asset (punto 55 a, limite dichiarato, nessun rinvio a M3.r; divergenza 8 del piano §3).
 - M3.l e M3.m scrivono «raccomandazione C di L11» (varianza della fusione calcolata dal consumatore); M3.i scrive che L11 D è decisa dal coordinatore. Nessuna decisione registrata su L11; C è contenuta in D (le primitive restano), quindi nessuna modifica: L11 resta aperta e blocca J0.
-- Verso M3.h (H7d, H9s): resta da confermare che zero stelle sulla pila dia lo stop `stars.none_detected` di M3.e (piano §3, riga «M3.h (O5…)»).
+- Verso M3.h (H7d, H9s): zero stelle sulla pila dà lo stop `stars.none_detected` di M3.e senza artefatto (O5 e H7d di `plans/M3h.md`); nessuna riserva.
