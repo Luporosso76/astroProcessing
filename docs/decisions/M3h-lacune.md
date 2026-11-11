@@ -1,6 +1,6 @@
 # Lacune di M3.h: domande aperte per il coordinatore
 
-Stato: **APERTE** (bozza scritta col piano `plans/M3h.md`), salvo L16, L17 e L20, decise dal coordinatore (punti 65 d, 53 e 51 b di `docs/decisions/M3-interfacce.md`). Nessuna è decisa qui: per ognuna fatti, opzioni e raccomandazione. Le decide il coordinatore prima di H0 (contratto C-07) o dell'unità indicata, con le regole di `AGENTS.md` (decisione tecnica dopo le evidenze, registrata qui). Nessuna richiede l'utente: non toccano GUI, licenze, costi o credenziali.
+Stato: **DECISE**: L1-L15, L18, L19 dal coordinatore (punto 77 di `docs/decisions/M3-interfacce.md`), L16, L17 e L20 prima (punti 65 d, 53 e 51 b); l'esito sta in fondo a ogni lacuna. L21, nata nella scrittura di C-07 (H0), decisa dal coordinatore al punto 100 (a), con le precisazioni del punto 100 sulle altre lacune. Le scelte che H0 ha fatto dove il punto 77 lascia margine sono in «Scelte di H0». Nessuna richiede l'utente: non toccano GUI, licenze, costi o credenziali.
 
 Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§7.3, §8.8, §8.12-§8.13, §10.8 C-07, §11.6, appendice D); `docs/contracts/ADR-17-varianza.md`, `ADR-03-pixel-maschere.md`, `ADR-09-algoritmi.md`, `C-02-master.md`, `BASE-confini.md`, `ADR-06-budget-scheduler.md`; `docs/datasets/PUB-REG-01.md`; piano di M3.c in `.claude/worktrees/m3c-c0c/plans/M3c.md` (sola lettura); codice del checkout principale sul commit `2f4d34e` (`src/core/master.cpp`, `master_kappa.hpp`, `image.hpp`, `operations.cpp`, `job.hpp`). Ricerca di C-07: nessun file in `docs/contracts/`; le sole occorrenze normative fuori dal piano sono ADR-09.b righe 21, 40, 125 e ADR-17.b righe 113, 243, 262, 301, 376, 405, 408.
 
@@ -45,6 +45,8 @@ Domande collegate, da decidere con B:
 **Raccomandazione: B (piano `κ`, nessuna riga per mediana e winsorized), `Neff = m` dalla formula di ADR-09.b, `1/κ(m)` come grandezza separata, pesi uniformi obbligatori. Da decidere prima dell'unità del contratto (H0).** È la sola via che non produce mai un numero sbagliato dall'aspetto giusto: il piano per pixel porta le sue ipotesi dichiarate e la sua misura Monte Carlo; dove servirebbero covarianze fra pixel, che per la mediana non sappiamo dare né esatte né maggiorate, il consumatore si ferma con lo stop che ADR-17.b §b.8 già prescrive. Cambia la raccomandazione della stesura precedente (B1, `Neff = 1/κ(m)`), smentita dai due fatti sulle covarianze e da ADR-09.b riga h.
 Conseguenza per l'utente: su una pila con mediana o winsorized restano valore, piano di varianza per pixel, conteggio, `Neff`, coverage e il VALORE del fondo di E5 (offerto su ogni immagine lineare, decisione 29). Si fermano con `var.marginal_input`, e il motivo nomina il metodo della pila: la riduzione del rumore per riferimento (M3.l; rumore per scala e G-NOISE-NL di M3.k), l'incertezza del fondo, G-NOISE-L sulla pila e tutte le misure stellari della pila (job `stack.stars`: lista di stelle, PSF, G-PSF), quindi anche la maschera stellare di M3.j sulla pila (decisione 29), la riduzione stellare di M3.n e la deconvoluzione di M3.o. Per quei passi l'utente impila con `mean` + `sigma_clip` (rejection possibile da `N = 11` con `κ = 3`), `mean` o `weighted_mean`; con `N` fra 3 e 10 la mediana resta il solo metodo che toglie un cosmico, al prezzo di una pila che serve solo ai consumatori per pixel. Costo: emendamento di ADR-17.b §b.6 in H0 (piano della mediana e del winsorized, assenza delle righe), stop verificato in T-M3H-MSR-01 e T-M3H-SBG-01, caratterizzazione del piano in T-M3H-BIAS-01. D resta l'alternativa se il coordinatore non vuole un metodo P0 la cui uscita non serve ai consumatori per riferimento.
 
+**Esito: DECISA: B**, coordinatore, punto 77 di `docs/decisions/M3-interfacce.md`. Piano `κ(m)·v̄_ind + V_M`, nessuna riga per `median` e `winsorized`, `Neff = m` dalla formula di ADR-09.b riga h (invariata), `order_equivalent_samples = 1/κ(m)` come grandezza separata, pesi uniformi obbligatori (in C-07 i pesi sono ammessi solo con `weighted_mean`), `κ(1) = 1`, `N > 1024` fuori dominio. Proposta a priori nella forma e nella tabella di C-02.b; quando indica `median` il motivo dichiara che la pila non avrà righe e che i consumatori per riferimento si fermeranno con `var.marginal_input`. La catena di PUB-REG-01 (H11, O8) dichiara `mean` + `sigma_clip`. Il report conta i pixel con mediana su `m ≤ 2`. Testo in C-07 §2.3, §2.4, §6.3, §6.5, §6.7 e ADR-17.b §b.6 («Metodi d'ordine»). Rettifica del punto 100 (c): con la registrazione la parte del master propria di ogni frame entra in `v̄_ind` (moltiplicata per `κ(m)`) e `V_M` è la sola parte incrociata; il fatto «`V_M` al primo ordine con la registrazione» scritto sopra vale solo per un master letto da tutti i frame nella stessa posizione. Blocco fra canali: L21 = D.
+
 ---
 
 ## L2. Rejection insieme ai pesi e a frame di rumore diverso
@@ -62,6 +64,8 @@ Conseguenza per l'utente: su una pila con mediana o winsorized restano valore, p
 - C. `sigma_clip` solo con pesi uguali (vietato con `weighted_mean`).
 
 **Raccomandazione: A.** Riuso del codice e delle prove di M3.b; la differenza di rumore fra frame entra nei pesi, non nella soglia. Il limite (soglia unica con frame eteroschedastici) va nel campo 3 di C-07 e si caratterizza in H10. B resta candidata per F-STK-04 (P1, M6.f).
+
+**Esito: DECISA: A**, coordinatore, punto 77 di `docs/decisions/M3-interfacce.md`. Testo in C-07 §1 e §6.1.
 
 ---
 
@@ -87,6 +91,8 @@ Conseguenza per l'utente: su una pila con mediana o winsorized restano valore, p
 
 **Raccomandazione: A3** (cambiata rispetto alla prima stesura, che raccomandava A). A lascia pixel validi da una pila «con rejection» in cui la rejection non poteva avvenire, segnalati solo da un conteggio globale; A3 rende l'inerzia leggibile per pixel senza invalidare valori validi e senza toccare i bit della base. A2 resta l'alternativa se il coordinatore vuole che nessun pixel valido di una pila con rejection sia privo di rejection possibile. Il parametro obbligatorio evita un default che decide per l'utente.
 
+**Esito: DECISA: A3**, coordinatore, punto 77 di `docs/decisions/M3-interfacce.md`. Regola d'inerzia per pixel con i due `κ` di C-02.b; `min_samples_per_pixel` obbligatorio e libero in `[n_min, N]` (con 11 e `κ = 3` si ottiene A2). Testo in C-07 §2.3, §7.1.
+
 ---
 
 ## L4. Frame perso dopo la selezione
@@ -103,6 +109,8 @@ Conseguenza per l'utente: su una pila con mediana o winsorized restano valore, p
 - B. Frame interamente invalido ammesso con peso nullo e avviso: la pila userebbe `N − 1` frame con il metodo scelto per `N`, che per `N = 3 → 2` cambia il regime della rejection.
 
 **Raccomandazione: A.** È il testo del piano; B è un cambio di regime non dichiarato prima.
+
+**Esito: DECISA: A**, coordinatore, punto 77 di `docs/decisions/M3-interfacce.md`. `input.missing` e `input.digest_mismatch` restano i codici di BASE §2.5; `stack.frame_lost` copre solo gli eventi fuori da BASE, con il motivo nel contesto. Testo in C-07 §10.1, §10.2.
 
 ---
 
@@ -126,6 +134,8 @@ Conseguenza per l'utente: su una pila con mediana o winsorized restano valore, p
 
 **Raccomandazione: D.** B soddisfa F-STK-03 con una regola verificabile contro il doppio conteggio (lista chiusa di metriche ammesse in `q_i`); C copre la scelta esperta con varianza esatta. Il report dichiara quale dei due e le costanti.
 
+**Esito: DECISA: D**, coordinatore, punto 77 di `docs/decisions/M3-interfacce.md`, con correzioni: `σ̂²` dal piano di varianza del light calibrato prima del resampling, convertito nella grandezza conservata, mai dal piano ricampionato; `q_i` funzione della sola FWHM o HFD, derivata in C-07 per lo stimando dichiarato con la sua fonte, non il punteggio di C-04 (che resta per il ranking); rumore e fondo esclusi da `q_i`; campo `weights_source` nel report (punto 39). Testo in C-07 §6.2.
+
 ---
 
 ## L6. Coverage della pila
@@ -148,6 +158,8 @@ Conseguenza per l'utente: su una pila con mediana o winsorized restano valore, p
 
 **Raccomandazione: A**, con la correzione rispetto alla prima stesura: non è «esatta» come area, è una regola dichiarata e conservativa (maggiorante dell'intersezione), calcolata sui campioni validi prima della rejection così non dipende dalla rejection, coerente con la regola di alpha; il limite va in C-07. Il conteggio per pixel (L3, L7) dice quanti contributi ci sono. Il coordinatore valuti D se M3.r deve leggere la coverage come impronta dell'unione, e B come approssimazione di D senza geometria.
 
+**Esito: DECISA: A**, coordinatore, punto 77 di `docs/decisions/M3-interfacce.md`. Testo in C-07 §7.2.
+
 ---
 
 ## L7. Conteggio dei campioni e `Neff` per pixel
@@ -169,6 +181,8 @@ Conseguenza per l'utente: su una pila con mediana o winsorized restano valore, p
 
 **Raccomandazione: B.** Soddisfa il registro senza toccare un confine condiviso; la decisione su come esportarli insieme spetta a C-10.b.
 
+**Esito: DECISA: B**, coordinatore, punto 77 di `docs/decisions/M3-interfacce.md`. I due piani del conteggio sempre presenti, f32; `Neff` in f64 con un arrotondamento a f32. Testo in C-07 §6.3, §7.3.
+
 ---
 
 ## L8. Maschera d'uscita della pila
@@ -186,6 +200,8 @@ Conseguenza per l'utente: su una pila con mediana o winsorized restano valore, p
 - C. Pixel invalido con il solo `support_incomplete`.
 
 **Raccomandazione: A.** B rende la pila inutile; A conserva l'informazione senza inventare validità. Emendamento solo testuale di ADR-03 (H0), nessun cambio del codice condiviso.
+
+**Esito: DECISA: A**, coordinatore, punto 77 di `docs/decisions/M3-interfacce.md`. Regola dichiarata nella voce del registro di `stack.combine` e verificata dalla suite di conformità (punto 72 a); la riga O3 di un pixel invalido della pila dà uno stop `invalid_input` (`stack.rows_invalid_pixel`), come i punti 69 e 76. Testo in ADR-03.a (terzo invariante, testo emendato), ADR-03.b §b.14 (riga `stack`), C-07 §6.7, §7.1.
 
 ---
 
@@ -206,6 +222,8 @@ Conseguenza per l'utente: su una pila con mediana o winsorized restano valore, p
 
 **Raccomandazione: A**, invariata: nessun cambio di confine; il significato «importata» di R1 si estende a «impilata, importata o prodotta», scritto nell'emendamento di ADR-03.b. La condizione sulla fase delle uscite di M3.g è soddisfatta dalla sua L15 A (R1 del piano); se la decisione su L15 di M3.g cambiasse la fase, la riga `stack` ammette quella al posto di `calibrated`.
 
+**Esito: DECISA: A**, coordinatore, punto 77 di `docs/decisions/M3-interfacce.md` (condizione soddisfatta dal punto 76, L15 di M3.g). Testo in ADR-03.b §b.14.
+
 ---
 
 ## L10. Stimando senza normalizzazione fra frame
@@ -223,6 +241,8 @@ Conseguenza per l'utente: su una pila con mediana o winsorized restano valore, p
 - C. Anticipare F-STK-05: promozione di una P1, esclusa.
 
 **Raccomandazione: B.** A da sola lascia passare pile con fondi molto diversi senza un segnale bloccante possibile; il controllo facoltativo non corregge nulla e non è un fallback. Il default assente produce un avviso esplicito, come `saturation_not_evaluated` nei master.
+
+**Esito: DECISA: B**, coordinatore, punto 77 di `docs/decisions/M3-interfacce.md`, con dichiarazione obbligatoria: `level_rel_tol` con un valore, oppure `none` con l'avviso `level_not_checked`; parametro assente → stop di parametro. Testo in C-07 §2.5.
 
 ---
 
@@ -249,6 +269,8 @@ Conseguenza per l'utente: su una pila con mediana o winsorized restano valore, p
 
 **Raccomandazione: E** (cambiata rispetto alla prima stesura, che raccomandava A). A rende ineseguibile T-M3C-VAR-11 come è scritto e contraddice la riga di §b.8 che ammette frame importati; E è la tabella di ADR-17.b così com'è, con un solo percorso nel prodotto e l'ingresso da file limitato all'ammissione di §b.8. D resta l'alternativa se il coordinatore non vuole ingressi da file nella pila, al prezzo di una deviazione dal testo del test. La dipendenza da C-06 per il frame di riferimento è chiusa: deciso dal coordinatore (punti 5 e 6; R2 del piano). Con E, un ingresso da file con portata assente (punto 16) va trattato come un ingresso senza riferimento: stop `var.marginal_input` prima di ogni calcolo, perché l'indipendenza non è dichiarata; la regola va scritta in C-07 campo 2.
 
+**Esito: DECISA: E**, coordinatore, punto 77 di `docs/decisions/M3-interfacce.md`. H-IND con `imported_independence_not_verified` per ogni frame la cui catena parte da un'immagine importata, anche attraverso il resampling (L10 di M3.g); il termine dei master e la disgiunzione valgono per i frame del prodotto. Testo in C-07 §2.1, §6.4.
+
 ---
 
 ## L12. Stadio di T-STK-03
@@ -266,6 +288,8 @@ Precedente: T-CAL-08 (L9 della bozza di M3.c, raccomandazione A): il gate di M3.
 
 **Raccomandazione: A**, allineata al precedente di T-CAL-08 nella forma (stadio del registro rispettato, chiusura della riga in M3.s) e diversa nella sostanza solo perché qui il test è eseguibile per intero in M3.h: nessun testo lo lega a dati reali.
 
+**Esito: DECISA: A**, coordinatore, punto 77 di `docs/decisions/M3-interfacce.md`. T-STK-03 eseguito intero in M3.h; la riga della matrice porta «eseguito in M3.h; chiusura M3.s».
+
 ---
 
 ## L13. Esposizione effettiva
@@ -280,6 +304,8 @@ Precedente: T-CAL-08 (L9 della bozza di M3.c, raccomandazione A): il gate di M3.
 - C. Esposizione pesata `(Σ w_i t_i)` normalizzata, che mescola pesi ed esposizione.
 
 **Raccomandazione: A** nel report, con definizione esplicita; il dettaglio per pixel è già nel conteggio (L7) e, a esposizione uguale per precondizione (L10), B ne è un multiplo.
+
+**Esito: DECISA: A**, coordinatore, punto 77 di `docs/decisions/M3-interfacce.md`. Testo in C-07 §10.3.
 
 ---
 
@@ -298,6 +324,8 @@ Precedente: T-CAL-08 (L9 della bozza di M3.c, raccomandazione A): il gate di M3.
 
 **Raccomandazione: A.** Una sola casa per l'aritmetica già verificata (regola «valuta sempre il riuso»). Il rischio è coperto dalla bit-identità dei master su tutti i test di M3.b.
 
+**Esito: DECISA: A**, coordinatore, punto 77 di `docs/decisions/M3-interfacce.md`. H4a si fonde dopo C4v di M3.c e parte dal suo testo, come il punto 57 (a); la bit-identità si misura sui master della versione 5.
+
 ---
 
 ## L15. Misura del costo delle covarianze per riferimento
@@ -313,6 +341,8 @@ Precedente: T-CAL-08 (L9 della bozza di M3.c, raccomandazione A): il gate di M3.
 - B. Tutto in M3.s: il rischio di un costo inaccettabile emerge solo a fine milestone, dopo k…r.
 
 **Raccomandazione: A.** Segnale anticipato senza soglia inventata; nessuna soglia nuova fuori dal protocollo dei benchmark.
+
+**Esito: DECISA: A**, coordinatore, punto 77 di `docs/decisions/M3-interfacce.md`. Testo in ADR-17.b §b.4 (testo emendato) e C-07 §11.
 
 ---
 
@@ -382,6 +412,7 @@ Precedente: T-CAL-08 (L9 della bozza di M3.c, raccomandazione A): il gate di M3.
 
 **Raccomandazione: A.** Tiene separate le chiavi; il costo è un'unità di job (H9s) con la suite di conformità.
 
+**Esito: DECISA: A**, coordinatore, punto 77 di `docs/decisions/M3-interfacce.md`. Il testo è dell'emendamento di C-04 (H0s).
 
 ---
 
@@ -404,6 +435,8 @@ Precedente: T-CAL-08 (L9 della bozza di M3.c, raccomandazione A): il gate di M3.
 
 **Raccomandazione: B. Da decidere prima dell'unità del contratto (H0s).** Dà all'utente e ai consumatori un numero misurato con la sua incertezza senza promettere una soglia che non ha riferimento; A resta possibile in una slice successiva, con soglia verificata su realizzazioni nuove (ADR-09.b riga 96). C toglie un'informazione che costa solo un Monte Carlo sulla fixture già prevista.
 
+**Esito: DECISA: B**, coordinatore, punto 77 di `docs/decisions/M3-interfacce.md`. Il testo è dell'emendamento di C-04 (H0s).
+
 ---
 
 ## L20. Pila `rgb` in `stack.stars`
@@ -424,6 +457,43 @@ Precedente: T-CAL-08 (L9 della bozza di M3.c, raccomandazione A): il gate di M3.
 **Raccomandazione: A.** Riusa le funzioni di M3.e piano per piano senza cambiarle, non crea tipi (Q8 di M3.q resta al Gate M3.g), dà centri comuni a M3.n e M3.q e una PSF per canale a M3.n, M3.o, M3.q; non dipende dalla luminanza di C-09. Test T-M3H-SRGB-01 in H7d, fixture `rgb` in H2c.
 
 **Esito: A, deciso dal coordinatore** (punto 51 b di `docs/decisions/M3-interfacce.md`). Piano: O5, H0s, H2c, H7d, T-M3H-SRGB-01.
+
+---
+
+## L21. Blocco fra canali di una pila `median` o `winsorized` su ingressi `rgb` `marginal`
+
+**Domanda.** Quale blocco fra canali porta una pila `rgb` combinata con `median` o `winsorized` da frame `marginal` che hanno il blocco (uscite del resampling di un `rgb` da debayer)? Nata in H0 scrivendo C-07 §6.6. Tocca ADR-17.b §b.4 (confine condiviso, invariante di `operator_output_invariants_hold`) e i consumatori che mescolano i canali (M3.k luminanza e asinh cromatico, M3.q colore): per questo non la decide H0.
+
+**Fatti.**
+- ADR-17.b §b.4: ogni immagine `rgb` con varianza prodotta da un operatore porta il blocco; fa eccezione la combinazione di frame solo quando un ingresso `rgb` non `independent` è senza blocco.
+- L1 = B (punto 77) dà il piano `κ(m)·v̄_ind + V_M` per ogni piano, non la covarianza fra i piani. Per coppie gaussiane con correlazione `r` fra i canali di un campione, la covarianza asintotica delle due mediane è `σ_c σ_d arcsin(r)/m` (rappresentazione di Bahadur, conto di L1), mentre la forma «`κ(m)` per la covarianza media» darebbe `κ(m)·r σ_c σ_d ≈ (π/2) r σ_c σ_d / m`: con `r` piccolo l'errore è un fattore `π/2`, e nessuna delle due è esatta per `m` finito o varianze diverse.
+- Con ingressi `independent` (immagini importate) il blocco nullo è esatto: canali indipendenti restano indipendenti dopo una funzione per canale.
+
+**Opzioni.**
+- A. Eccezione in ADR-17.b §b.4: uscita senza blocco. Scartata: contraddice OB-21 (blocco su ogni `rgb` con varianza, rettifica del punto 94 d) e l'eccezione di §b.4, che vale solo per un ingresso senza blocco; richiede di rifare un confine della base e sposta lo stop su M3.k e M3.q (luminanza, asinh cromatico e colore fermi su ogni pila mediana OSC).
+- B. Blocco dalla forma asintotica `arcsin(r)/m`. Scartata: non è semidefinita a `m` finito (con `m = 3`, `arcsin(r)/3 > κ(3)` per `r > sin(3κ(3)) ≈ 0,975`, quindi `|ρ| > 1` e `validate_image` rifiuta).
+- C. Stop di dominio. Scartata come stato di P0: ferma mediana e winsorized su ogni pila OSC con varianza, il caso d'uso comune, mentre la proposta a priori indica la mediana.
+- D. Covarianza esatta a `m` finito delle due statistiche d'ordine sotto `iid_gaussian`, `λ_T(m, g, r)` (`λ(·, 0) = 0`, `λ(·, 1) = κ_T`, dispari in `r`), per `√(v̄_c v̄_d)`, più la parte incrociata dei master; semidefinita per costruzione.
+
+**Esito: DECISA: D**, coordinatore, punto 100 (a) di `docs/decisions/M3-interfacce.md`. Testo in C-07 §6.6.1 (definizione, fatti, regola, dimostrazione della semidefinitezza, errore dichiarato `ε_λ`, famiglie ammesse, tetto di costo del preflight, garanzia sul blocco consegnato) e ADR-17.b §b.6 («Metodi d'ordine»); il metodo di calcolo lo progetta H4c (unità di progetto e codice con review propria ed emendamento di C-07 §6.6.1, punto 106 c), prima di H7a; test T-M3H-LAM-01 contro un oracle indipendente fino a `m = 1024`. Lo stop transitorio di dominio su `rgb` è tolto; la proposta a priori di C-07 §2.4 resta valida anche per `rgb` con varianza (punto 100 b).
+
+---
+
+## Scelte di H0
+
+Decisioni tecniche prese scrivendo C-07 dove il punto 77 lascia margine; motivi e opzioni scartate nel rapporto di H0 e nei paragrafi citati.
+
+- Conversione di `σ̂²` nella grandezza conservata (L5): fattore `γ_i²`, `γ_i = 1` in `integrated_flux` e `1/|det J_i|` in `surface_brightness`, ricavato dalla stima del flusso del frame (C-07 §6.2).
+- Pesi `quality_noise` per frame e per piano: `σ̂²` per canale dai pixel della CFA del colore, `q_i` comune (C-07 §6.2); normalizzazione `w = e_min / e`, nessuna regolarizzazione.
+- `quality_metric` dichiarata, `fwhm_eq` o `hfd` (L5 «FWHM o HFD»), con l'isotropia come ipotesi in più per `hfd`.
+- Livelli (L10): mediana sull'impronta comune per frame e piano, riferimento la media dei livelli; livello medio ≤ 0 → `stack.level_undefined`.
+- Coverage obbligatoria su ogni ingresso (`stack.coverage_absent`), presenza della varianza uguale su tutti gli ingressi, digest duplicati vietati (`stack.duplicate_input`).
+- Domini: `single` solo con `N = 1` e senza modello di rumore (copia del frame); `mean` e `weighted_mean` con `N ≥ 2`; `median` con `N` in `[3, 1024]`; limite `N ≤ 2^24` dai conteggi f32.
+- Righe esposte anche per `single` (riga identità).
+- Nessun checkpoint per `stack.combine` (ADR-06 «Estensione M3.h»): T-M3BASE-15 e 19 non si applicano.
+- Metadati della pila: `exposure_s` assente (l'esposizione effettiva è nel report), card non interpretate dei frame non copiate.
+- Dopo la review di H0 (punti 100 e 106): insieme dei campioni validi comune ai piani per i metodi d'ordine su `rgb` solo con piano di varianza, `saturated_sample_count` che conta la saturazione di un piano qualsiasi; `scale_rel_tol` obbligatorio solo con `surface_brightness`; lettura a mattonelle quadrate e finestre a monte rettangolari sulla controimmagine del tile (ADR-06), lato massimo del tile 128 e mattonelle a monte di lato 32; budget dei casi di prova 8 GiB (ratificato al punto 106 e); test del segno con `S = 0` e pareggi scartati per il bias dei metodi simmetrici; controllo con `K = 41` realizzazioni sui pixel di fondo e test di §8.8 sui flussi delle stelle che determinano i pesi, con dimensioni e soglie fissate da H1 (punto 108 b e c; C-07 §9.2); `δ_λ` misurato rispetto a `κ_T − 1/m`. Il materiale sul metodo di `λ_T` scritto in H0 è in `docs/decisions/M3h-lambda-note.md`, non normativo.
+
 
 ---
 

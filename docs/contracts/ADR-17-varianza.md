@@ -271,6 +271,8 @@ Motivo: luminanza, asinh cromatico e trasformazioni di colore mescolano i canali
 
 La misura spetta ai benchmark di M3.h (NFR-TEST-03, carico B1). Un costo inaccettabile riapre questo contratto: il modello non cambia in silenzio. Un budget insufficiente è uno stop (ADR-06).
 
+Testo emendato (H0 di M3.h, L15 = A, punto 77 di `docs/decisions/M3-interfacce.md`): la pila registra contatori deterministici del pullback (somma delle lunghezze delle righe attraversate, voci degli accumulatori) e il tempo come caratterizzazione senza soglia (C-07 §11, job `stack.combine` e `stack.stars`); la baseline versionata del costo è il carico B1 di M3.s (NFR-TEST-03).
+
 ### b.5 Resampling: `C_out = R C_in Rᵀ`
 
 - Regola: `y = R x`, con `R` fissata da trasformazione stimata, kernel, politica dei bordi e maschera d'ingresso. La rinormalizzazione ai bordi o attorno ai pixel invalidi fa parte di `R`. Varianze e covarianze sono condizionate a `R`, quindi alla geometria e alla maschera.
@@ -308,6 +310,14 @@ Regole:
 - Disgiunzione fra i master di tutti i frame combinati. La formula tratta master con digest diversi come indipendenti. Prima di ogni calcolo l'operatore confronta gli insiemi dei frame sorgente di tutti i master del prodotto usati dai frame combinati, e i digest dei light con quegli insiemi. Due master con digest diversi e frame comuni, o un light fra i frame di un master: `unsupported`, `var.master_frames_overlap`, con i digest nel contesto. Per i master esterni con digest diversi l'indipendenza è dichiarata (`master_frames_disjoint_not_verified:<digest>`).
 - Rejection e pesi stimati dai dati usano righe a pesi congelati, con il codice `variance.fixed_weight_approximation`.
 - Uscita: `marginal` se un ingresso è `marginal`, altrimenti `independent`. Un ingresso `independent` non registrato non correla pixel diversi della pila (§b.3).
+
+**Insieme per pixel** (emendamento di H0 di M3.h, L3 = A3 e L2 = A, punto 77). Regola: la formula vale per ogni pixel e piano sull'insieme tenuto `K(p)` (campioni validi, meno i rifiutati) e con i pesi dei frame di `K(p)`; la sequenza delle operazioni, per sorgente, è quella di C-07 §6.4.
+
+**Metodi d'ordine** (emendamento di H0 di M3.h, L1 = B, punto 77). Mediana e winsorized della pila non hanno pesi fissati né righe esatte, e le righe congelate o equivalenti darebbero varianze o covarianze fra pixel sbagliate (`docs/decisions/M3h-lacune.md`, L1). Regola:
+
+- piano `κ(m) · v̄_ind + V_M` sui `m` campioni validi del pixel, con pesi uniformi: `v̄_ind` media delle varianze marginali dei campioni, che comprendono le sorgenti indipendenti e la parte del master propria di ogni frame (moltiplicata quindi per `κ`), `V_M` la sola parte incrociata dei master, `(1/m²) Σ_s [(Σ_i ρ_{i,s})² − Σ_i ρ_{i,s}²] v_s` (punto 100 c: con master registrati e dithering il rumore del master allarga la distribuzione dei campioni del pixel); `κ(1) = 1` e `κ(m)` di C-02.b §b.6 per `2 ≤ m ≤ 1024` (sequenza in C-07 §6.5); ipotesi `iid_gaussian` e `continuous_samples` dichiarate, `variance.fixed_weight_approximation`;
+- nessuna riga esposta: un consumatore per riferimento (§b.4, §b.8) si ferma prima di ogni calcolo con `unsupported`, `var.marginal_input`, con il metodo della pila nel contesto;
+- blocco fra canali di una pila d'ordine `rgb` (punto 100 a, L21 = D): `λ_T(m, g, r̄_cd)·√(v̄_c v̄_d)` più la parte incrociata dei master, con `λ_T` la covarianza esatta a `m` finito delle due statistiche d'ordine sotto `iid_gaussian` (`λ(·, 0) = 0`, `λ(·, 1) = κ_T`, dispari in `r`) e `r̄_cd` dalle covarianze proprie dei frame; semidefinito per costruzione; famiglie ammesse per l'approssimazione `λ̂_T`, errore dichiarato `ε_λ(m, g)` nel limite di misura e garanzia con l'errore di calcolo in C-07 §6.6.1 (il metodo lo fissa H4c, punto 106 c); insieme dei campioni comune ai piani solo dove si calcola il blocco. Il blocco resta obbligatorio su ogni `rgb` con varianza (§b.4, OB-21).
 
 ### b.7 Passo non lineare
 

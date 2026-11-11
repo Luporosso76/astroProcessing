@@ -991,3 +991,126 @@ Calcolata con `python3 -S tools/m3g_conti.py` (aritmetica intera; lo script cont
 | ID | Clausola |
 |---|---|
 | T-M3G-MEM-01 | Pianificatore sui casi ga-gbb; `resample_out_width` = 0 lascia invariati i casi a-f (R3.1), g-o (R3.2), p-z (R2.r), ba-bi (C-01.b-bpm, M3.c), da-dk (M3.d), ea-es (M3.e) e fa-fr (M3.f); i selettori a coppie: stop `resources.planner_input` da ciascun lato; job reale con budget = `W_min` (termina, `whole`) e `W_min` − 1 (passa a `blocks`, termina); a blocchi con budget `B_min` − 1 → stop prima di ogni prenotazione e prima della lettura dei file (picco del pool 0, nessun artefatto), `B_min` → termina con uscita bit-identica a quella con budget ampio, per 1, 2 e 4 worker e per ogni `tile_rows`; senza `scratch` e con quota `Z` − 1: stop; checkpoint senza `scratch`: `resample.checkpoint_scratch`, anche con `B < W_min` (precedenza come R3.2); processo ucciso dopo un checkpoint e resume identico: artefatti uguali all'esecuzione continua; `multi_plane` a tre piani senza blocco fra canali (caso `gy`: nessun `CHANCOV`, nessun data unit in più) e `rgb` con varianza `independent` con blocco a zeri (caso base); header del frame di riferimento al massimo dei limiti (termine `H_r`) letto prima di ogni lettura di campioni; ricetta senza `footprint_cells`: `resample.param.footprint_cells`, nessuna prenotazione; trasformazione la cui impronta supera `n_f`: `limit_exceeded`, `resample.footprint_over_cap`, 0 calcoli, nessun artefatto; verifica per buffer con la fixture che satura `n_f` e le righe composte (criterio e unità nominate sopra); picco misurato ≤ piano sul caso `ga` come controllo sul totale; piano nella provenance |
+
+## Estensione M3.h: piano del job della pila
+
+Perimetro dichiarato prima del codice (H0 di M3.h; decisioni L5, L7, L10 di `docs/decisions/M3h-lacune.md`, punti 77, 100 g e 106 a; contratto [C-07](C-07-stacking.md) §11). Copre F-RES-03 per il job `stack.combine` (F-STK-01…03; unità H9): ingressi letti a mattonelle quadrate del tile d'uscita, artefatti a monte letti per finestre rettangolari che contengono la controimmagine del tile nel light, uscita residente o nello staging, tile ridotto sotto budget prima dei worker come in R2.r, passate del `prepare` (P0 con i digest delle mattonelle e l'impronta di validità, livelli, pesi `quality_noise`), minimo fattibile e stop prima di ogni prenotazione. Nessun termine per task cresce con la larghezza del frame né con l'angolo della trasformazione oltre il fattore del rettangolo circoscritto (al più 2 volte l'area del tile ruotato, più i margini); nessun termine residente cresce come `N·S`. Non copre: checkpoint e resume (il job non li dichiara: un checkpoint richiesto è uno stop, sotto «Ingresso»; T-M3BASE-15 e 19 non si applicano a `stack.combine`); il job `stack.stars` (emendamento di H0s); il kernel AVX2 dedicato (codice scalare comune ai due percorsi); pressione PSI oltre quella già gestita dallo scheduler. H4c, H7a e H9 confermano o emendano questo testo prima del codice se C-07 o le interfacce di G7 e G11 cambiano un termine del modello.
+
+**Confine toccato.** La lettura per mattonelle con digest per mattonella (frame e artefatti a monte) estende la lettura a blocchi di righe di R3.2 («Lettura a blocchi degli ingressi», `fits_blocks.hpp`): è una modifica dichiarata del confine condiviso, che porta H9 con `codegraph impact` sulle funzioni di lettura a blocchi e il rilancio dei test che elenca, come D5 di M3.d per `fits_stream_writer`. Restano invariati i passi di R3.2 sull'intero file: la passata P0 verifica ancora header, digest SHA-256 e dimensione di tutto il file e il CHECKSUM, e prima della pubblicazione resta la riverifica degli ingressi (BASE §2.5); la mattonella aggiunge solo il digest con cui ogni task riverifica i byte che legge. Digest di una mattonella, che nel file non è contigua: SHA-256 della concatenazione, per ogni data unit nell'ordine del file e per ogni riga della mattonella in ordine crescente, dei byte grezzi del segmento di quella riga che copre le colonne della mattonella, così come stanno nel file prima della decodifica; P0 lo calcola nella stessa lettura sequenziale che dà il digest del file. Ogni byte che entra nel calcolo è verificato contro il digest della sua mattonella registrato nella passata P0; prova: T-M3BASE-11 nella variante a mattonelle (byte cambiato dopo P0 in una mattonella di un frame e in una di un artefatto a monte: `integrity`, `input.consumed_digest`).
+
+### Ingresso
+
+Ruoli, aperti con la dichiarazione del loro formato (BASE §2.5):
+
+- `frame`: `N` file FITS sulla stessa griglia `W × H` (uscite di `warp.resample` o file ammessi da C-07 §2.1), `n_p` piani, data unit `INVALID`, `COVERAGE`, `VARIANCE` se presente e `CHANCOV` per ogni `rgb` con varianza; nella passata P0 si registra il digest di ogni mattonella `t × t`, e ogni task rilegge la mattonella del proprio tile in ogni frame.
+- `upstream`: gli artefatti che le righe della varianza (C-07 §6.4-§6.6) richiedono, elencati dalla funzione di risoluzione di G11 di M3.g estesa alla pila (O7): piani di varianza e maschere dei light calibrati, master, artefatti della registrazione. Nella passata P0 si registra il digest di ogni mattonella `u × u` (`u = 32`); ogni task legge, per ogni frame, le mattonelle che coprono il rettangolo della controimmagine del suo tile nel light, allargato del supporto delle righe composte; `b_u` byte per pixel della catena di un frame (master compresi, contati per frame), 0 senza varianza.
+- `score` e `light`, solo con `weights_source = quality_noise`: lo scoring `astro.stars.score.v1` di ogni frame (`json`, dimensione massima `R_j` da `fstat`) e il light calibrato di ogni frame (picco di lettura massimo `P_L`, campioni massimi `S_L`), letti uno per volta nella passata dei pesi.
+
+Uscita: la pila (FITS con al più cinque data unit: primario, `INVALID`, `COVERAGE`, `VARIANCE`, `CHANCOV`), i quattro artefatti per ruolo `valid_sample_count`, `kept_sample_count`, `saturated_sample_count`, `neff` (un FITS ciascuno, `n_p` piani f32), il report `astro.stack_report.v1` e il report testuale.
+
+Campo nuovo di `planner_input` che seleziona il modello della pila: `stack_frames` (nome indicativo) = `N` ≥ 1; 0 lascia invariati i modelli esistenti. Con `stack_frames` > 0 il pianificatore usa il modello qui sotto, con questi ingressi, tutti nomi indicativi: larghezza e altezza `W`, `H` dagli header (griglia d'uscita; i light hanno la stessa griglia nominale); `stack_planes` = `n_p` ∈ [1, 16]; `stack_variance` = `V` ∈ {0, 1}; `stack_channel_block` = `K_c` ∈ {0, 1} (1 solo con `n_p` = 3 e `V` = 1); `stack_row_taps` = `q_r`, voci massime della riga composta di un campione d'ingresso per piano (il `q_eff` del resampling di «Estensione M3.g»), ≥ 1 con `V` = 1 e 0 con `V` = 0; `stack_upstream_pixel_bytes` = `b_u`, ≥ 1 con `V` = 1 e 0 con `V` = 0; `stack_upstream_radius` = `r_u` ≥ 0, raggio in pixel delle righe composte; `stack_preimage_jacobian` = (`J_yy`, `J_yx`, `J_xx`, `J_xy`), interi in unità di 2⁻¹⁶: maggioranti su tutti i frame di `|∂y_L/∂y_o|`, `|∂y_L/∂x_o|`, `|∂x_L/∂x_o|`, `|∂x_L/∂y_o|` della trasformazione `x_L = T(F x_o)` dell'artefatto della registrazione (punto 88), che G11 fornisce insieme alla controimmagine di ogni tile; `stack_quality` = `Q` ∈ {0, 1} (1 con `quality_noise`); `stack_score_bytes` = `R_j`, `stack_light_peak` = `P_L`, `stack_light_samples` = `S_L`, tutti ≥ 1 con `Q` = 1 e 0 con `Q` = 0; `out_sample_bytes` = `E` (4 o 8); tile e worker espliciti facoltativi.
+
+Stop `invalid_input`, `resources.planner_input`: un altro selettore diverso da 0 (`frame_count`, `bpm_sources`, `debayer_radius`, `stars_candidates`, `registration_k`, `resample_out_width`; i selettori, sette con `stack_frames`, si escludono a vicenda da qualunque lato lo si guardi); un campo della residenza a blocchi della calibrazione diverso dal valore iniziale; `checkpoint` dichiarato; un campo fuori dal suo dominio o in contraddizione con un altro (sopra); un campo `stack_*` diverso da 0 con `stack_frames` = 0; `out_sample_bytes` diverso da 4 e 8.
+
+### Modello
+
+Simboli: `N`, `W`, `H`, `S = W·H`, `n_p`, `V`, `K_c`, `q_r`, `b_u`, `r_u`, `J_yy`, `J_yx`, `J_xx`, `J_xy`, `Q`, `R_j`, `P_L`, `S_L`, `E` come sopra; `C`, `B`, `M` come in R3.1; `t` = lato del tile quadrato d'uscita, `tiles(t) = ceil(H / t)·ceil(W / t)`, `t0 = min(128, max(1, ceil(H / 16)))`; `D = 2^20` (buffer di lettura dello staging nel `finalize`); `HB_s = 5·(max_header_cards·80 + 2·2880) + 4·(max_header_cards·80 + 2880) = 7 240 320`, limite degli header della pila (cinque HDU) e dei quattro artefatti per ruolo; costanti del modello, limiti e non misure: `Q_r = 192` (voce di una riga o di un accumulatore per sorgente: identità della sorgente e coefficiente f64; tetto di «Estensione M3.g»), `F_t = 2^14` (accumulatori e scalari di un task), `C_n = 2^16 + 64·N·n_p + 2^24` (costanti del nodo: pesi, `e`, mediane dei piani, livelli, tabella di `κ`, e il tetto di 16 MiB delle tabelle di `λ_T`), `u = 32` (lato delle mattonelle con digest degli artefatti a monte), 41 byte per frame e per task (ordinamento 16, indicatore del tenuto 1, tre contatori f64), 5 voci per campione d'ingresso (la sorgente del light più i quattro master con varianza di una catena di ADR-16.b §b.2: `B`, `D` o `D'`, `F`, `DF` o `DF'`; 4 master distinti nei digest). Ogni costante ha un'unità che la conferma leggendo il proprio codice prima di scriverlo e un test che la verifica: `Q_r`, le 5 voci, `b_u`, `u` e `F_t` conferma H7a (accumulatori del pullback sul tipo «riga» di M3.d e sull'interfaccia di G7), il tetto delle tabelle di `λ_T` conferma H4c, `C_n`, i 41 byte, `TPL`, `D` e `HB_s` conferma H9 (legge `encode_fits`, il `finalize` e le strutture del task); tutte verificate da T-M3H-MEM-01 con una fixture che satura `q_r`, `N` e la finestra a monte, così il termine per task raggiunge il massimo dichiarato. Un valore che non basta si emenda qui, non si aggira.
+
+```
+per_sample = n_p·(2E + 2 + E·V) + 3·E·K_c                campioni, INVALID, COVERAGE, VARIANCE, CHANCOV per pixel (ingresso e pila)
+h_w        = ceil((J_yy·t + J_yx·t) / 2^16) + 2·r_u + 2  righe del rettangolo della controimmagine di un tile t × t, più il supporto
+w_w        = ceil((J_xx·t + J_xy·t) / 2^16) + 2·r_u + 2  colonne dello stesso rettangolo
+R_u        = min((ceil(h_w / u) + 1)·u, ceil(H / u)·u)   righe delle mattonelle a monte lette (0 con b_u = 0)
+C_u        = min((ceil(w_w / u) + 1)·u, ceil(W / u)·u)   colonne delle mattonelle a monte lette (0 con b_u = 0)
+L_buf      = ceil(S / 8) + S·E                           impronta comune di validità più i campioni di un piano di un frame (livelli)
+prep       = max(2·t·W·per_sample + ceil(S / 8), 2·t·W·per_sample + L_buf, u·W·b_u, Q·(P_L + S_L·E + 160·R_j))    buffer che vivono insieme in ogni passata
+dig_up     = 32·ceil(H / u)·ceil(W / u)·(N + 4)          digest delle mattonelle a monte (0 con b_u = 0)
+A_out      = S·(per_sample + 16·n_p)                     pila e quattro artefatti per ruolo f32
+enc        = A_out + HB_s                                codifica FITS (maggiorazione di R3.1)
+task       = N·(2·t²·per_sample + R_u·C_u·b_u) + 41·N + 5·n_p·N·q_r·Q_r + F_t    mattonelle dei frame, finestre a monte, ordinamento e contatori, accumulatori
+G_in       = 3 + V + K_c                                 data unit letti per frame
+G_out      = G_in + 4                                    data unit scritti
+
+Residenza whole (uscita residente, tile t0):
+shared_w   = prep + C_n + 32·tiles·G_in·N + dig_up + A_out + enc + M
+W_full     = shared_w(t0) + task(t0)                     residenza whole ammessa se B ≥ W_full
+workers    = esplicito, oppure min(C, tiles(t0), floor((B − shared_w(t0)) / task(t0)))
+peak       = shared_w(t0) + workers·task(t0)
+
+Residenza blocks (uscita nello staging, tile ridotto sotto budget):
+task_b     = task + t²·(per_sample + 16·n_p)
+TPL        = 2^20 + 2880 + 2·(HB_s + G_out·2880·ceil(8·n_p·W / 2880)) + 50·n_p·W    modello di header di una riga
+shared_b   = prep + C_n + 32·tiles·G_in·N + dig_up + 32·tiles·G_out + TPL + M + D
+B_min      = min su t ∈ [1, t0] di shared_b(t) + task_b(t)   (minimum_feasible_bytes)
+tile       = esplicito, oppure il più grande t ≤ t0 con shared_b(t) + k·task_b(t) ≤ B, k = worker esplicito oppure 1
+workers    = esplicito, oppure min(C, tiles(tile), floor((B − shared_b(tile)) / task_b(tile)))
+peak       = shared_b(tile) + workers·task_b(tile)
+Z          = A_out                                       staging dell'uscita
+```
+
+Fatti: per una trasformazione affine la controimmagine di un tile `t × t` è un parallelogramma, e il rettangolo che lo contiene ha lati `(|∂y_L/∂y_o| + |∂y_L/∂x_o|)·t` e `(|∂x_L/∂x_o| + |∂x_L/∂y_o|)·t`; con una rotazione di angolo `θ` e scala 1 la sua area è `(|cos θ| + |sin θ|)²·t² ≤ 2t²`, quindi `R_u·C_u` non dipende da `W` e cresce con l'angolo al più di un fattore 2 più i margini. Il fattore di rilettura degli artefatti a monte, `R_u·C_u / t0²`, vale 2,25 a 1° e 90° e 3,06 a 45° nei casi `osc` (script); le mattonelle dei frame si leggono una volta.
+
+Conteggio dei buffer: `32·tiles·G_in·N` sono i digest delle mattonelle dei frame della passata P0, riverificati a ogni lettura; `32·tiles·G_out` i digest delle mattonelle dello staging; `dig_up` i digest delle mattonelle a monte; le passate del `prepare` sono sequenziali e il buffer di ciascuna somma ciò che vive insieme (P0 dei frame: una fascia di mattonelle e l'impronta; P0 a monte: una fascia di mattonelle di un artefatto; livelli: una fascia, l'impronta e i campioni di un piano; pesi: un light, la copia dei suoi valori per la mediana e uno scoring). Il pool impone solo i `pool_buffer`; `TPL`, i digest e il report sono allocazioni contabilizzate nella prenotazione ma non imposte, come in R3.2.
+
+Scelta della residenza e del tile (nel preflight, entrano nella ricetta del job): `whole` con tile `t0` se `B ≥ W_full`; altrimenti `blocks`, che richiede `scratch`, con il tile più grande che entra: il budget riduce prima il tile, poi i worker (come R2.r). `job_plan.spill` è presente se e solo se la residenza è `blocks`, quindi entra nel `recipe_digest`; la scelta non cambia durante l'esecuzione. L'uscita è bit-identica fra `whole` e `blocks`, per ogni tile e numero di worker (C-07 §8).
+
+**`N` massimo per budget.** `B_min` è affine in `N` per ogni `t`: `shared_b(t) + task_b(t) = c_0(t) + N·c_1(t)`, quindi `N_max(B) = max su t ∈ [1, t0] di floor((B − c_0(t)) / c_1(t))`, limitato da `2^24` (C-07 §2.3). Tabella in C-07 §14, calcolata dallo script con gli ingressi dei casi.
+
+**Budget dei casi di prova**: `B_ref` = 8 GiB = 8 589 934 592 byte, ratificato dal coordinatore (punto 106 e) come budget dei CASI di questa tabella, sotto il budget automatico del PC di sviluppo del gate M2; non è un limite del prodotto, che usa il budget di F-RES-01 o F-RES-02. La pila `osc` (100 frame `rgb` 6000×4000 con varianza) entra in `B_ref` a 1°, 45° e 90° (casi `so`, `sp`, `sq`).
+
+### Stop
+
+Tutti prima di ogni prenotazione e di ogni lettura di campioni, oltre a quelli di «Ingresso» e a quelli di C-07 §10.1:
+
+- `B < W_full` con `blocks` che richiede `scratch` non dichiarato: `budget`, `sched.job_exceeds_budget`, con `minimum_feasible_bytes` = `W_full` e `residenza_blocchi` = «scratch non dichiarato».
+- `Z` oltre `scratch.quota_bytes`: `budget`, `spill.quota_exceeded`.
+- `B < B_min` (anche in automatico): `budget`, `sched.job_exceeds_budget`, con `minimum_feasible_bytes` = `B_min`, `budget_bytes` e `residenza` = `blocks`.
+- Worker esplicito `k` senza alcun tile che entri, o con `peak > B`: lo stesso stop, con `picco` = il minimo su `t` di `shared_b(t) + k·task_b(t)`.
+
+Ogni grandezza si calcola con prodotti e somme controllati; oltre 2^64 − 1 lo stop è lo stesso con `non rappresentabile` al posto del valore. Il budget si controlla due volte come in ADR-03.a (dopo il piano dagli header e sui buffer effettivamente letti).
+
+### Tabella di riferimento
+
+Calcolata con `python3 -S tools/m3h_conti.py` (aritmetica intera; lo script controlla che ogni termine e ogni cella scritti qui coincidano con il calcolato); ingressi del pianificatore dati come numeri (ipotesi: C-07 §14), `C` = 4, `E` = 4, `scratch` con quota 4 000 000 000 salvo dove indicato; i termini che dipendono da `t` sono scritti per `t0`.
+
+- Caso `pub`: `N` = 15, `W` = `H` = 1030, `n_p` = 1, `V` = 1, `K_c` = 0, `q_r` = 16, `b_u` = 26, `r_u` = 2, rotazione 0°, `Q` = 1, `R_j` = 65 536, `P_L` = 20 000 000, `S_L` = 1 060 900; `t0` = 65; `tiles(t0)` = 256; `per_sample` = 14; `R_u(t0)` = 128; `C_u(t0)` = 128; `L_buf` = 4 376 213; `prep(t0)` = 34 729 360; `C_n` = 16 843 712; `dig_up` = 662 112; `A_out` = 31 827 000; `enc` = 39 067 320; `task(t0)` = 8 411 659; `shared_w(t0)` = 124 669 600; `W_full` = 133 081 259; `TPL` = 15 721 836; `B_min` = 75 684 811; `Z` = 31 827 000.
+- Caso `rgb`: `N` = 8, `W` = `H` = 1000, `n_p` = 3, `V` = 1, `K_c` = 1, `q_r` = 400, `b_u` = 26, `r_u` = 4, rotazione 0°, `Q` = 0; `t0` = 63; `tiles(t0)` = 256; `per_sample` = 54; `R_u(t0)` = 128; `C_u(t0)` = 128; `L_buf` = 4 125 000; `prep(t0)` = 10 929 000; `C_n` = 16 844 288; `dig_up` = 393 216; `A_out` = 102 000 000; `enc` = 109 240 320; `task(t0)` = 16 069 800; `shared_w(t0)` = 240 783 080; `W_full` = 256 852 880; `TPL` = 16 148 656; `B_min` = 55 854 424; `Z` = 102 000 000.
+- Caso senza varianza: `N` = 3, `W` = `H` = 1000, `n_p` = 1, `V` = 0, `K_c` = 0, `q_r` = 0, `b_u` = 0, `Q` = 0; `t0` = 63; `tiles(t0)` = 256; `per_sample` = 10; `R_u(t0)` = 0; `C_u(t0)` = 0; `L_buf` = 4 125 000; `prep(t0)` = 5 385 000; `C_n` = 16 842 944; `dig_up` = 0; `A_out` = 26 000 000; `enc` = 33 240 320; `task(t0)` = 254 647; `shared_w(t0)` = 82 590 568; `W_full` = 82 845 215; `TPL` = 15 703 056; `B_min` = 40 017 523; `Z` = 26 000 000.
+- Caso `osc`, 1°: `N` = 100, `W` = 6000, `H` = 4000, `n_p` = 3, `V` = 1, `K_c` = 1, `q_r` = 400, `b_u` = 26, `r_u` = 4, Jacobiano di una rotazione di 1°, `Q` = 1, `R_j` = 65 536, `P_L` = 480 000 000, `S_L` = 24 000 000; `t0` = 128; `tiles(t0)` = 1504; `per_sample` = 54; `R_u(t0)` = 192; `C_u(t0)` = 192; `L_buf` = 99 000 000; `prep(t0)` = 586 485 760; `C_n` = 16 861 952; `dig_up` = 78 208 000; `A_out` = 2 448 000 000; `enc` = 2 455 240 320; `task(t0)` = 388 014 084; `shared_w(t0)` = 5 609 908 608; `W_full` = 5 997 922 692; `TPL` = 19 024 096; `B_min` = 991 197 930; `Z` = 2 448 000 000.
+- Caso `osc`, 45°: come il caso `osc`, rotazione di 45°; `t0` = 128; `tiles(t0)` = 1504; `per_sample` = 54; `R_u(t0)` = 224; `C_u(t0)` = 224; `L_buf` = 99 000 000; `prep(t0)` = 586 485 760; `C_n` = 16 861 952; `dig_up` = 78 208 000; `A_out` = 2 448 000 000; `enc` = 2 455 240 320; `task(t0)` = 422 625 284; `shared_w(t0)` = 5 609 908 608; `W_full` = 6 032 533 892; `TPL` = 19 024 096; `B_min` = 1 008 872 644; `Z` = 2 448 000 000.
+- Caso `osc`, 90°: come il caso `osc`, rotazione di 90°; `t0` = 128; `tiles(t0)` = 1504; `per_sample` = 54; `R_u(t0)` = 192; `C_u(t0)` = 192; `L_buf` = 99 000 000; `prep(t0)` = 586 485 760; `C_n` = 16 861 952; `dig_up` = 78 208 000; `A_out` = 2 448 000 000; `enc` = 2 455 240 320; `task(t0)` = 388 014 084; `shared_w(t0)` = 5 609 908 608; `W_full` = 5 997 922 692; `TPL` = 19 024 096; `B_min` = 991 197 930; `Z` = 2 448 000 000.
+
+| Caso | B | Variante | Atteso |
+|---|---|---|---|
+| sa | 133 081 259 | — | `whole`, tile 65, workers 1, `peak` 133 081 259 |
+| sb | 133 081 258 | — | `blocks`, tile 65, workers 4, `peak` 104 764 864 |
+| sc | 75 684 811 | — | `blocks`, tile 26, workers 1, `peak` 75 684 811 |
+| sd | 75 684 810 | — | stop, `minimum_feasible_bytes` 75 684 811 |
+| se | 133 081 258 | senza `scratch` | stop, `minimum_feasible_bytes` 133 081 259, «scratch non dichiarato» |
+| sf | 75 684 811 | quota 31 826 999 | stop `spill.quota_exceeded` |
+| sg | 79 106 245 | — | `blocks`, tile 63, workers 1, `peak` 79 106 245 |
+| sh | 75 684 811 | workers 2 espliciti | stop, `peak` 77 833 850 |
+| si | 536 870 912 | — | `whole`, tile 65, workers 4, `peak` 158 316 236 |
+| sj | 256 852 880 | `rgb` | `whole`, tile 63, workers 1, `peak` 256 852 880 |
+| sk | 55 854 424 | `rgb` | `blocks`, tile 22, workers 1, `peak` 55 854 424 |
+| sl | 55 854 423 | `rgb` | stop, `minimum_feasible_bytes` 55 854 424 |
+| sm | 82 845 215 | senza varianza | `whole`, tile 63, workers 1, `peak` 82 845 215 |
+| sn | 40 017 522 | senza varianza | stop, `minimum_feasible_bytes` 40 017 523 |
+| so | 8 589 934 592 | `osc`, 1° | `whole`, tile 128, workers 4, `peak` 7 161 964 944 |
+| sp | 8 589 934 592 | `osc`, 45° | `whole`, tile 128, workers 4, `peak` 7 300 409 744 |
+| sq | 8 589 934 592 | `osc`, 90° | `whole`, tile 128, workers 4, `peak` 7 161 964 944 |
+| sr | 1 008 872 643 | `osc`, 45° | stop, `minimum_feasible_bytes` 1 008 872 644 |
+| ss | 536 870 912 | `checkpoint` dichiarato | stop `invalid_input`, `resources.planner_input` |
+| st | 536 870 912 | `frame_count` 1 | stop `invalid_input`, `resources.planner_input` |
+| su | 536 870 912 | `stack_channel_block` 1 e `stack_planes` 1 | stop `invalid_input`, `resources.planner_input` |
+| sv | 536 870 912 | `stack_row_taps` 0 e `stack_variance` 1 | stop `invalid_input`, `resources.planner_input` |
+| sw | 536 870 912 | `stack_quality` 1 e `stack_score_bytes` 0 | stop `invalid_input`, `resources.planner_input` |
+| sx | 536 870 912 | `out_sample_bytes` 16 | stop `invalid_input`, `resources.planner_input` |
+| sy | 536 870 912 | `stack_frames` 0 e `stack_planes` 1 | stop `invalid_input`, `resources.planner_input` |
+| sz | 536 870 912 | `stack_upstream_pixel_bytes` 0 e `stack_variance` 1 | stop `invalid_input`, `resources.planner_input` |
+
+#### Test M3.h
+
+| ID | Clausola |
+|---|---|
+| T-M3H-MEM-01 | Pianificatore sui casi sa-sz; `stack_frames` = 0 lascia invariati i casi a-f (R3.1), g-o (R3.2), p-z (R2.r), ba-bi (C-01.b-bpm, M3.c), da-dk (M3.d), ea-es (M3.e), fa-fr (M3.f) e ga-gbb (M3.g); i selettori a coppie: stop `resources.planner_input` da ciascun lato; job reale con budget = `W_full` (termina, `whole`) e `W_full` − 1 (passa a `blocks`, termina); a blocchi con budget `B_min` − 1 → stop prima di ogni prenotazione e prima della lettura dei file (picco del pool 0, nessun artefatto), `B_min` → termina con uscita bit-identica a quella con budget ampio, per 1, 2 e 4 worker e per ogni tile; tile ridotto (caso `sg`) bit-identico; trasformazioni con rotazione di 1°, 45° e 90°: finestre a monte entro `R_u·C_u` (osservatore delle letture: nessuna lettura fuori dalle mattonelle della finestra, nessun artefatto a monte residente per intero); senza `scratch` e con quota `Z` − 1: stop; `checkpoint` dichiarato: stop; verifica per buffer con la fixture che satura `q_r`, `N` e la finestra a monte; piano nella provenance |

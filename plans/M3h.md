@@ -1,6 +1,6 @@
 # ExecPlan M3.h: stacking (F-STK-01, F-STK-02, F-STK-03)
 
-Stato: **PLANNED** (bozza per il coordinatore). Convenzione: `PLANS.md`. Piano madre: `plans/M3.md` (riga 82 della slice M3.h, «Base comune», «Questioni aperte», «Dati pubblici e blocchi», «Benchmark»). Modello di formato: `plans/M3b.md`. Lacune: `docs/decisions/M3h-lacune.md` (L1…L20; L16, L17 e L20 decise dal coordinatore, punti 65 d, 53 e 51 b, le altre aperte). Riconciliato con le decisioni del coordinatore sulle interfacce (`docs/decisions/M3-interfacce.md`, punti 1-45, e nel passaggio finale 51, 52, 53, 61-65; qui «punto N») e con le richieste delle altre slice: elenco in `M3h-lacune.md`, «Riconciliazione delle interfacce».
+Stato: **PLANNED**, H0 scritta (contratto `docs/contracts/C-07-stacking.md`, emendamenti di ADR-03.b, ADR-06 e ADR-17.b, scheletro di `tests/trace/M3h.tsv`, conti in `tools/m3h_conti.py`; review con `tools/review.sh M3h-H0-roundN`). Lacune L1-L20 decise (punto 77, e prima 51 b, 53, 65 d), L21 decisa al punto 100 (a) = D; correzioni della review di H0 (giro 1) secondo il punto 100. Convenzione: `PLANS.md`. Piano madre: `plans/M3.md` (riga 82 della slice M3.h, «Base comune», «Questioni aperte», «Dati pubblici e blocchi», «Benchmark»). Modello di formato: `plans/M3b.md`. Lacune: `docs/decisions/M3h-lacune.md` (L1…L20; L16, L17 e L20 decise dal coordinatore, punti 65 d, 53 e 51 b, le altre aperte). Riconciliato con le decisioni del coordinatore sulle interfacce (`docs/decisions/M3-interfacce.md`, punti 1-45, e nel passaggio finale 51, 52, 53, 61-65; qui «punto N») e con le richieste delle altre slice: elenco in `M3h-lacune.md`, «Riconciliazione delle interfacce».
 
 ## 1. Ambito
 
@@ -16,7 +16,7 @@ Testo normativo da cui si scrive il contratto: §10.8 C-07 (righe 1455-1469, und
 Dentro:
 
 - contratto C-07 (prima unità, documento con review) e protocollo preregistrato delle soglie;
-- metodi: `single` (copia del frame per `N = 1`), `mean`, `weighted_mean`, `mean` + `sigma_clip`, e `median` e `winsorized` se L1 li ammette (§10.8 C-07 campo 4, riga 1462, li elenca entrambi; ADR-09.b righe 21 e 40); proposta a priori secondo `N`; dominio di ogni metodo e regola per pixel quando il numero di campioni validi scende (L3);
+- metodi: `single` (copia del frame per `N = 1`), `mean`, `weighted_mean`, `mean` + `sigma_clip`, e `median` e `winsorized` (L1 = B; §10.8 C-07 campo 4, riga 1462, li elenca entrambi; ADR-09.b righe 21 e 40); proposta a priori secondo `N`; dominio di ogni metodo e regola per pixel quando il numero di campioni validi scende (L3);
 - coverage map, piano del conteggio dei campioni, piano di `Neff` per pixel e canale, regola della maschera d'uscita (L6, L7, L8);
 - pesi per frame da rumore e qualità senza doppio conteggio (L5), invarianza al riscalamento comune;
 - varianza della pila di ADR-17.b §b.6 per riferimento (righe di M3.g, sensibilità di M3.c), disgiunzione dei master, ammissione degli ingressi `marginal` (§b.8);
@@ -30,7 +30,7 @@ Fuori:
 
 - normalizzazione fra frame, pedestal e gradienti variabili (F-STK-05, P1, M6.f): la pila P0 non normalizza (L10);
 - rejection avanzata e confronto dei metodi robusti (F-STK-04, P1, M6.f); drizzle (F-STK-06, P1, M6.e); stack per filtro e multi-sessione (F-STK-07, P1, M6.f); mosaici (F-STK-08, P2, M9.a) e bersagli mobili (F-STK-09, P2, M9.e);
-- pila di immagini `prestacked` importate (combinazione di pile già impilate, rinvio a F-STK-07); ingressi letti da file solo se L11 non sceglie E (la raccomandata E li ammette con l'ammissione di ADR-17.b §b.8, in H7a e H9); pila di CFA prima del debayer (nessun ID nel registro; il resampling della CFA è vietato dalla bozza di M3.g, L10 A, quindi non esistono CFA allineate da impilare);
+- pila di immagini `prestacked` importate (combinazione di pile già impilate, rinvio a F-STK-07); ingressi letti da file oltre all'ammissione di ADR-17.b §b.8 (L11 = E, C-07 §2.1: `marginal` o portata assente → `var.marginal_input`, `independent` per H-IND); pila di CFA prima del debayer (nessun ID nel registro; il resampling della CFA è vietato dalla bozza di M3.g, L10 A, quindi non esistono CFA allineate da impilare);
 - benchmark del costo delle covarianze per riferimento: carico B1 di M3.s (L15);
 - GUI del report (M4), GPU (M7).
 
@@ -111,7 +111,7 @@ Contratto letto; test scritti da un agente diverso dall'autore del codice e vist
 
 ## 6. Unità (ordine topologico)
 
-Ordine: **H0 → H1 → H2a → H2b**; **H3** dopo H0 e il ff del Gate M3.g (punto 65 a); **H4a** dopo la decisione di L14 e H2a, anche in parallelo a H3 (solo `master.cpp` e `combine_kernels`); **{H4b, H5, H6}** dopo H3 (H4b anche dopo H4a), in parallelo (file distinti); **H3g** dopo H3 e il codice di G8 di M3.g (WCS, grandezza conservata); **H7a** dopo H2b, H4b, H6 e il codice di M3.c (I2: C9 e C6; C4v), M3.d (D5, tipo «riga» e righe del debayer, I3) e M3.g (G7, I8); **H7b** dopo H7a; **H0s** (emendamento di C-04 per la pila) dopo H0 e E0b di M3.e; **H2c** (fixture stellare della pila) dopo H0s e H2b; **H7c** dopo H7b, H2c e il codice di M3.e (E5, statistica e distribuzione nulla di C-04, punto 31), M3.d (tipo «riga») e M3.g (G7); **H7d** dopo H7c e il codice di M3.e (E6, E7a, E7b, E8, EQ, E9); **H9s** dopo H7d, H9 e il codice di G11 di M3.g (funzione di risoluzione degli artefatti a monte, punto 52 a); **H8** dopo H4b, H5, H6, H7b; **H9** dopo H8 e H3g; **H10** dopo H7b e H9; **H11** dopo H9, H9s e S2c di M3.s (PUB-REG-01 è acquisito, punto 13; la pila reale porta le misure di `stack.stars`, punto 40); **H12** (gate e verifica della mappa) per ultima. Unità in parallelo secondo la regola del carico (punto 10; CLAUDE.md, «Modelli e parallelismo»), mai due sugli stessi file sorgente.
+Ordine: **H0 → H1 → H2a → H2b**; **H3** dopo H0 e il ff del Gate M3.g (punto 65 a); **H4a** dopo la decisione di L14 e H2a, anche in parallelo a H3 (solo `master.cpp` e `combine_kernels`); **{H4b, H5, H6}** dopo H3 (H4b anche dopo H4a), in parallelo (file distinti); **H3g** dopo H3 e il codice di G8 di M3.g (WCS, grandezza conservata); **H4c** (`λ_T`, L21 = D) dopo H0 e H2a, indipendente dal codice delle slice precedenti; **H7a** dopo H2b, H4b, H4c, H6 e il codice di M3.c (I2: C9 e C6; C4v), M3.d (D5, tipo «riga» e righe del debayer, I3) e M3.g (G7, I8); **H7b** dopo H7a; **H0s** (emendamento di C-04 per la pila) dopo H0 e E0b di M3.e; **H2c** (fixture stellare della pila) dopo H0s e H2b; **H7c** dopo H7b, H2c e il codice di M3.e (E5, statistica e distribuzione nulla di C-04, punto 31), M3.d (tipo «riga») e M3.g (G7); **H7d** dopo H7c e il codice di M3.e (E6, E7a, E7b, E8, EQ, E9); **H9s** dopo H7d, H9 e il codice di G11 di M3.g (funzione di risoluzione degli artefatti a monte, punto 52 a); **H8** dopo H4b, H5, H6, H7b; **H9** dopo H8 e H3g; **H10** dopo H7b e H9; **H11** dopo H9, H9s e S2c di M3.s (PUB-REG-01 è acquisito, punto 13; la pila reale porta le misure di `stack.stars`, punto 40); **H12** (gate e verifica della mappa) per ultima. Unità in parallelo secondo la regola del carico (punto 10; CLAUDE.md, «Modelli e parallelismo»), mai due sugli stessi file sorgente.
 
 Possono partire prima del Gate M3.g, perché sono documenti, test o funzioni pure su tipi già esistenti:
 
@@ -135,6 +135,7 @@ Possono partire prima del Gate M3.g, perché sono documenti, test o funzioni pur
 | H3g | Sonnet | Sonnet | precondizioni binarie su WCS e grandezza conservata |
 | H4a | Opus | Opus | estrazione dei kernel del master con bit-identità |
 | H4b | Opus | Opus | kernel della pila, numero di campioni variabile per pixel, `κ(m)` |
+| H4c | Opus | Opus | progetto del calcolo di `λ_T` con errore dichiarato (emendamento di C-07 §6.6.1 con review propria), codice, oracle indipendente nel test fino a `m = 1024` |
 | H5 | Sonnet | Sonnet | coverage, conteggio, maschera: regole binarie |
 | H6 | Opus | Opus | pesi, `Neff`, invarianza al riscalamento con bound d'arrotondamento |
 | H7a | Opus | Opus | varianza per riferimento, pullback, disgiunzione, ammissione |
@@ -159,6 +160,7 @@ H3	sonnet	sonnet
 H3g	sonnet	sonnet
 H4a	opus	opus
 H4b	opus	opus
+H4c	opus	opus
 H5	sonnet	sonnet
 H6	opus	opus
 H7a	opus	opus
@@ -179,11 +181,12 @@ Revisione: `tools/review.sh` (Argon, poi `--reviewer claude`). Ricognizione e pa
 
 ID: C-07 (stadio M3.entry), decisioni di L1…L15 (L16…L20 vanno a H0s). Prima unità della slice, con review (`tools/review.sh M3h-H0-roundN`). C-07 non ha test propri in H0: la sua riga della mappa la coprono i test delle unità successive (§8, tabella ID → test).
 Fa: `docs/contracts/C-07-stacking.md` con gli undici campi di §10.1 e il campo 9 di ADR-09.b §b.4 (riga C-07: valori dei metodi E; varianza S con MC-lin di T-M3C-VAR-08; `Neff` e invarianza E; casi `N = 1, 2, 3` e frame perso B; rejection S con potenza o come controllo di coerenza; PUB-REG-01 R). Scrive la formulazione P0 unica di ADR-09.b riga h (stimando, metodi, proposta a priori secondo `N`). Emendamenti, secondo le decisioni: ADR-03.b (riga `stack` della tabella delle operazioni §b.14, regola della maschera per gli operatori di combinazione al posto dell'unione di ADR-03.a riga 49, fase d'uscita), ADR-06 (piano di memoria del job: `N` fasce di campioni, varianza, maschera e coverage in ingresso; buffer di ordinamento e indicatori di rejection per worker; accumulatori del pullback `O(K·ℓ)` per worker di ADR-17.b §b.4; accumulatori del report per riga; piani d'uscita per fascia: pila, `VARIANCE`, coverage, conteggi di L3 e L7, `Neff`, e per `rgb` i tre piani di `channel_covariance`; la passata preliminare che stima `σ̂_i` per frame se L5 sceglie B o D; checkpoint del job sì o no, che decide se T-M3BASE-15 e 19 si applicano), ADR-17.b §b.6 se L1 ammette mediana e winsorized (piano `κ` con le sue ipotesi, nessuna riga, L1 B); emendamenti scritti sul testo lasciato da C0a, D0a, G0a e fusi dopo G0a (punti 36, 45 e 65 a, §4). Scheletro di `tests/trace/M3h.tsv` (righe di §8, senza token) e voce M3.h in `tools/check.sh` (§4).
-Nessun test, nessun codice di prodotto. Dipende dalle decisioni del coordinatore: bloccano H0 tutte le lacune il cui esito entra nel testo di C-07 o negli emendamenti, cioè L1, L2, L3, L4, L5, L6, L7, L8, L9, L10, L11, L13. L12, L14 e L15 non entrano nel contratto e restano prima delle unità indicate in §9 (H12, H4a, H9).
+Nessun test, nessun codice di prodotto. Decisioni: punto 77 (L1-L15, L18, L19), più L16, L17, L20 già decise; L21 = D e correzioni della review di H0 al punto 100 (blocco `λ_T`, parte incrociata dei master, `saturated_sample_count`, `scale_rel_tol`, modello di memoria senza termini `N·S` residenti e budget di riferimento). ADR-06 «Estensione M3.h»: nessun checkpoint per `stack.combine`, quindi T-M3BASE-15 e 19 non si applicano a T-M3H-JOB-01.
 
 ### H1. Protocollo preregistrato — solo documento
 
 ID: C-07 campo 9; ADR-09.b §b.4 e T-M3-ADR09-01.
+Compito aggiuntivo (punto 108 b e c): il test di §8.8 di C-07 §9.2 (flussi d'apertura delle stelle che determinano i pesi, nella pila con pesi `quality_noise` stimati sugli stessi frame, sorgente `noise_model` compresa): H1 ricava il maggiorante dell'accoppiamento fra rumore e pesi o fissa il criterio di equivalenza per realizzazione, con dimensioni, margine e soglie, prima di ogni misura; se non lo chiude torna al coordinatore prima di H6.
 File `docs/evidence/M3h-protocollo.md`: per ogni test S `K`, `P`, seed, parametri, `α = 10⁻³` con Bonferroni sulle `m` statistiche, margini deterministici `τ_k` dalla regola I (ADR-17.b §b.10); quantili χ² e binomiali esatti; potenza della rejection o dicitura «controllo di coerenza». Committato prima del primo record di misura.
 
 ### H2a. Fixture `FIX-SYN-STK-01`: generatore e oracle dei valori — ~400 righe, solo test
@@ -210,10 +213,16 @@ Test: T-M3H-EST-01 (parte WCS e grandezza conservata).
 
 ### H4a. Estrazione dei kernel di valore dal master — ~250 righe
 
-Dopo la decisione di L14 e H2a (oracle dei valori); non dipende da H3. ID: L14; C-02.b (bit-identità dei master).
+Dopo C4v di M3.c, dal cui testo parte (L14 = A, punto 77: bit-identità sui master della versione 5), e H2a (oracle dei valori); non dipende da H3. ID: L14; C-02.b (bit-identità dei master).
 Fa: estrazione dei kernel di valore da `master.cpp` in `combine_kernels` come funzioni pure parametrizzate dal numero di campioni `m` del pixel (stessa aritmetica, stesso ordine; i master restano bit-identici e `master_algorithm_version` non cambia). Oggi valore e piano si calcolano nella stessa passata (`master.cpp:1241-1300`): l'estrazione separa il valore e lascia il piano nel master, quindi ristruttura i kernel del master, non li sposta soltanto. Nessun codice della pila.
 Test: riesecuzione di tutti i test `test_master*` (T-M3B-C02-*, T-M3B-FLAT-*, T-M2R2-*) con master bit-identici a prima; test unitari dei kernel estratti contro l'oracle di H2a.
 Rischio: è una modifica a un confine condiviso del master (§12).
+
+### H4c. Blocco fra canali dei metodi d'ordine, `λ_T` — unità di progetto e codice
+
+Dopo H0 e H2a; non chiama codice delle slice precedenti. ID: L21 (= D, punti 100 a e 106 c); C-07 §6.6.1; ADR-17.b §b.6. Review propria del progetto (`tools/review.sh M3h-H4c-roundN`) prima del codice.
+Fa: progetto del metodo e emendamento di C-07 §6.6.1 che fissa, per ogni `(m, g)`, la famiglia (tabelle certificate generate fuori linea da uno strumento del progetto e fissate per hash dove il costo lo permette; altrimenti la forma `r/m + (κ_T − 1/m)·h(r)` con `h` dispari a coefficienti non negativi dal grado 3 e `h(1) = 1`, con il bound d'errore dimostrato), l'errore dichiarato `ε_λ(m, g)`, `δ_λ` col requisito della garanzia sul blocco e il tetto di costo del preflight; poi il codice: funzione pura di valutazione, stop `stack.lambda_accuracy`, `stack.lambda_domain` e `stack.channel_covariance_rounding`, contatori. Punto di partenza non normativo: `docs/decisions/M3h-lambda-note.md`. Se costo e accuratezza non reggono insieme, torna al coordinatore: nessuno stop di ripiego sulle pile OSC.
+Test: T-M3H-LAM-01 (oracle indipendente nel test fino a `m = 1024`, mediana e winsorized; proprietà; semidefinitezza del blocco; tetto di costo; stop).
 
 ### H4b. Metodi per pixel della pila — ~300 righe
 
@@ -230,12 +239,12 @@ Test: T-M3H-COV-01, T-M3H-BPM-01 (marcatura secondo C0b di M3.c; parte della cat
 ### H6. Pesi e `Neff` — ~300 righe
 
 ID: F-STK-03 (pesi, doppio conteggio, `Neff`); C-07 campi 3, 6; L5.
-Fa: peso per frame secondo L5, calcolato nel preflight prima di ogni combinazione, con normalizzazione e regolarizzazione dichiarate (§8.8 riga 1082) e costanti nel report; metriche di qualità lette dall'artefatto di scoring di M3.e (I4); controllo del doppio conteggio come regola della ricetta (fattore di qualità che contiene il rumore insieme al termine di rumore → stop, codice in C-07); pesi non finiti, negativi o tutti nulli → stop; `Neff = (Σ w)² / Σ w²` (ADR-09.b riga h, invariata) per pixel e piano sull'insieme dei campioni usati (tenuti, con rejection); per `median` e `winsorized`, a pesi uniformi obbligatori (L1), la stessa formula dà `Neff = m`, con oracle il conteggio dei campioni validi del pixel (H2a); l'efficienza `1/κ(m)` è una grandezza separata del report (H8), non `Neff`; invarianza al riscalamento comune dei pesi (identità bit a bit per fattori potenza di 2, bound d'arrotondamento derivato nel contratto per gli altri).
+Fa: peso per frame e piano secondo C-07 §6.2 (L5 = D, punto 77): `declared`, oppure `quality_noise` con `σ̂²` dal piano di varianza del light calibrato prima del resampling, convertito nella grandezza conservata, e `q_i` dalla FWHM equivalente o dall'HFD dello scoring di M3.e (I4), calcolato nel `prepare` prima di ogni combinazione, normalizzazione `w = e_min / e` e nessuna regolarizzazione, costanti nel report; scoring con `contains_noise_term: true` → `stack.weights_double_count`; pesi non finiti, negativi o tutti nulli → stop; `Neff = (Σ w)² / Σ w²` (ADR-09.b riga h, invariata) per pixel e piano sull'insieme dei campioni usati (tenuti, con rejection); per `median` e `winsorized`, a pesi uniformi obbligatori (L1), la stessa formula dà `Neff = m`, con oracle il conteggio dei campioni validi del pixel (H2a); l'efficienza `1/κ(m)` è una grandezza separata del report (H8), non `Neff`; invarianza al riscalamento comune dei pesi (identità bit a bit per fattori potenza di 2, bound d'arrotondamento derivato nel contratto per gli altri).
 Test: T-STK-03 (invarianza e `Neff`), T-M3H-WGT-01.
 
 ### H7a. Varianza della pila, disgiunzione, ammissione — ~300 righe
 
-Dopo H2b, H4b (insieme tenuto per pixel), H6 (pesi) e il codice di M3.c (I2: C9 e C6; C4v `variance_scope`), M3.d (D5, tipo «riga» e righe del debayer per `rgb`, I3) e M3.g (G7 pullback, I8).
+Dopo H2b, H4b (insieme tenuto per pixel), H4c (`λ_T`), H6 (pesi) e il codice di M3.c (I2: C9 e C6; C4v `variance_scope`), M3.d (D5, tipo «riga» e righe del debayer per `rgb`, I3) e M3.g (G7 pullback, I8).
 ID: F-STK-01 (varianza), F-CAL-06.b (uso); ADR-17.b §b.3, §b.6, §b.8; I2, I3, I8.
 Fa: varianza per pixel con la formula di §b.6 (termine dei light per pullback lungo le righe composte; termine dei master comuni composto con le funzioni pure di C9 e C6 di M3.c, `ρ_{i,M}(x)`, insiemi di digest e valutatore, lungo le righe di G7, senza riscriverle: punto 61 b) sull'insieme tenuto e con i pesi di H6; per `median` e `winsorized` il piano `κ` di L1 (`κ(m)·v̄_ind + V_M`, ipotesi dichiarate, nessuna riga); controllo di disgiunzione dei master del prodotto fra tutti i frame prima di ogni calcolo (`var.master_frames_overlap`, 0 calcoli) e, per i master esterni con digest diversi, ipotesi `master_frames_disjoint_not_verified:<digest>` nel report (§b.6); ammissione di §b.8 (`var.marginal_input` senza riferimento, 0 calcoli) con la funzione di ammissione di G7, più i soli controlli propri della pila (disgiunzione dei master, `variance.scope_unknown`), sugli ingressi ammessi da L11, compreso l'ingresso da file con `VARIANCE` e portata assente (`variance.scope_unknown`, punto 16), trattato come ingresso senza riferimento; ingressi senza `VARIANCE`: con pesi dichiarati (L5 C) pila senza piano di varianza e codice `variance_absent` in `measure`, mai una varianza inventata; con pesi da rumore (L5 B) stop, perché `σ̂_i` non è calcolabile; `variance_scope` d'uscita.
 Test: T-M3C-VAR-08 (parte oracle, con H2b), T-M3C-VAR-11 (parte M3.h, con l'ingresso da file secondo L11), T-M3H-MSR-01 (parte varianza e `variance_scope`).
@@ -280,7 +289,7 @@ Test: T-M3H-RPT-01, T-M3H-MSR-01 (parte capability).
 
 ID: F-STK-03 (determinismo), F-STK-01 (frame perso); BASE-confini §2-§3; ADR-06 (emendamento di H0).
 Fa: voce nel registro dei tipi di job (BASE §3.1) con costruttore minimo; lettura degli ingressi dai nodi di resampling (I5) e, se L11 li ammette, da file dichiarato, attraverso il confine di lettura verificata; lettura dell'artefatto di scoring di M3.e (I4) tramite E4j di M3.e, che dichiara il formato `json` nel confine degli input (punti 14 e 26; dipendenza dichiarata, nessun lettore proprio); lettura della saturazione valutata dal report della `.b` di ogni light (C6 di M3.c, punto 15) per H8; fasce di righe con pool e cancel; piano di memoria ADR-06 con stop prima di ogni prenotazione; frame perso dopo la selezione (ingresso assente, cambiato, nodo di resampling o scoring non più valido, artefatto di registrazione assente perché M3.f non pubblica nulla con esito negativo (punto 26), frame interamente invalido) → stop tipizzato senza pila di `N − 1` frame (L4); bit-identità con qualunque `tile_rows` e numero di worker; artefatti per ruolo (O1, O2) e report.
-Test: T-M3H-JOB-01 (suite completa di BASE-confini §3.2 sulla voce nuova, oggi T-M3BASE-01…22, con 15 e 19 solo se l'emendamento di ADR-06 in H0 dà al job un checkpoint; T-M3BASE-23, OB-20 per tipo, `docs/test-matrix.md` riga 314), T-M3H-MEM-01 (minimo − 1 → stop, minimo → esecuzione), T-M3H-C07-03 (T-FBK-01 parte M3.h: contatore del `fault_injector` sul percorso di combinazione a zero dopo la perdita), T-M3H-DET-01.
+Test: T-M3H-JOB-01 (suite completa di BASE-confini §3.2 sulla voce nuova, T-M3BASE-01…22 senza 15 e 19, perché `stack.combine` non ha checkpoint (ADR-06 «Estensione M3.h»); T-M3BASE-23, OB-20 per tipo, `docs/test-matrix.md` riga 314), T-M3H-MEM-01 (minimo − 1 → stop, minimo → esecuzione), T-M3H-C07-03 (T-FBK-01 parte M3.h: contatore del `fault_injector` sul percorso di combinazione a zero dopo la perdita), T-M3H-DET-01.
 
 ### H9s. Job `stack.stars` — ~250 righe
 
@@ -296,7 +305,7 @@ Fa: T-M3C-VAR-08 parte MC (criteri (A), (B), (C) di ADR-17.b §b.12; modelli `V_
 ### H11. Dato reale e riesecuzioni — ~200 righe, solo test
 
 Dopo H9, H9s e S2c di M3.s (supporto comune dei test su `data/public`, fuso in fase 0: punto 63 d). ID: NFR-TEST-02; C-07 campo 9 (PUB-REG-01, classe R); C-04 sulla pila (H0s); punto 40.
-Fa: primo controllo del test: la ricetta della `.b` dichiara `saturation_adu` = 65535 (punto 64) e il report della `.b` ha «saturazione valutata» = `true`; altrimenti il test si ferma (nessuna stima dai dati, punto 61 a). Catena calibrazione (bias della sera e flat, nessun dark nel record del dato; i 10 bias del mattino sono di un altro programma con lettura diversa e non si mescolano, punto 13), registrazione, resampling, pila e `stack.stars` su PUB-REG-01, scritta come helper di test riusabile (O8): ripetibilità bit a bit, `Neff`, coverage, conteggi e report coerenti, nessuna verità sui valori; sulla pila lista, PSF con stato G-PSF ed esito di G-NOISE-L misurati e registrati nel record con le loro statistiche. È il dato reale profondo di T-POST-10 e del Gate M3 (punto 40): un esito G-PSF non `valid` o G-NOISE-L non `consistent` si registra con lo stop tipizzato e si comunica al coordinatore; non si allenta nessuna soglia e nessun prerequisito. Quel FAIL tiene aperti il gate di M3.o e il Gate M3 (lettura di `plans/M3r.md` e `plans/M3s.md`, «Dato reale profondo»); lo stesso vale per T-M3L-PUB-01, T-M3N-RED-PUB-01 e T-M3N-SEP-PUB-01: uno stop tipizzato o un'astensione sulla pila reale non li fa passare e tiene aperto il gate della loro slice (punto 62 d); per il gate di M3.h conta che la catena giri, sia ripetibile e che la misura sia registrata. Riesecuzione di T-M2F-02 (nessuna syscall di rete sul percorso).
+Fa: primo controllo del test: la ricetta della `.b` dichiara `saturation_adu` = 65535 (punto 64) e il report della `.b` ha «saturazione valutata» = `true`; altrimenti il test si ferma (nessuna stima dai dati, punto 61 a). Catena calibrazione (bias della sera e flat, nessun dark nel record del dato; i 10 bias del mattino sono di un altro programma con lettura diversa e non si mescolano, punto 13), registrazione, resampling, pila con `mean` + `sigma_clip` (punto 77, L1: la pila deve esporre le righe) e `stack.stars` su PUB-REG-01, scritta come helper di test riusabile (O8): ripetibilità bit a bit, `Neff`, coverage, conteggi e report coerenti, nessuna verità sui valori; sulla pila lista, PSF con stato G-PSF ed esito di G-NOISE-L misurati e registrati nel record con le loro statistiche. È il dato reale profondo di T-POST-10 e del Gate M3 (punto 40): un esito G-PSF non `valid` o G-NOISE-L non `consistent` si registra con lo stop tipizzato e si comunica al coordinatore; non si allenta nessuna soglia e nessun prerequisito. Quel FAIL tiene aperti il gate di M3.o e il Gate M3 (lettura di `plans/M3r.md` e `plans/M3s.md`, «Dato reale profondo»); lo stesso vale per T-M3L-PUB-01, T-M3N-RED-PUB-01 e T-M3N-SEP-PUB-01: uno stop tipizzato o un'astensione sulla pila reale non li fa passare e tiene aperto il gate della loro slice (punto 62 d); per il gate di M3.h conta che la catena giri, sia ripetibile e che la misura sia registrata. Riesecuzione di T-M2F-02 (nessuna syscall di rete sul percorso).
 Test: T-M3H-PUB-01.
 PUB-REG-01 è acquisito (punto 13): copia locale, nessun riscaricamento; i test leggono i FITS decompressi in `data/public/eso-092.D-0449A/fits/` col supporto comune di S2c di M3.s (punto 63 d) e ne verificano lo SHA-256 dal record, senza decompressione (punto 24).
 
@@ -329,15 +338,16 @@ Test già in `docs/test-matrix.md` assegnati a M3.h (`grep -n "M3.h" docs/test-m
 | ID | Verifica | Classe (ADR-09.b §b.3) | Unità |
 |---|---|---|---|
 | T-STK-03 | Invarianza al riscalamento comune dei pesi (pila e varianza); `Neff = (Σ w)²/Σ w²` per pixel e canale contro l'oracle (per `median` e `winsorized`, a pesi uniformi, oracle = conteggio dei campioni validi del pixel di H2a); copertura | E, B | H5, H6 |
-| T-M3H-C07-01 | Valori di ogni metodo (compresi `median` e `winsorized` se L1 li ammette) contro l'oracle razionale, con numero di campioni variabile per pixel, pareggi `−0`/`+0`; `κ(1) = 1` e `κ(m)` di `robust_kappa` per pixel | E | H4b |
+| T-M3H-LAM-01 | `λ_T` contro l'oracle indipendente, proprietà (`λ(·, 0) = 0`, disparità, `λ(·, 1) = κ_T`, `m = 1, 2`), semidefinitezza del blocco, stop `stack.lambda_accuracy` e `stack.lambda_domain` (L21 = D, C-07 §6.6.1) | P, B | H4c |
+| T-M3H-C07-01 | Valori di ogni metodo (compresi `median` e `winsorized`, L1 = B) contro l'oracle razionale, con numero di campioni variabile per pixel, pareggi `−0`/`+0`; `κ(1) = 1` e `κ(m)` di `robust_kappa` per pixel | E | H4b |
 | T-M3H-C07-02 | `N = 1, 2, 3`: proposta a priori, domini, stop della rejection fuori dominio, avvisi, nessuna identificazione dichiarata con `N = 3`; confine `N = 1024` ammesso e `N = 1025` fuori dominio per `median` e `winsorized` | B | H3, H4b, H8 |
 | T-M3H-C07-03 | Frame perso dopo la selezione → stop, nessuna pila di `N − 1` frame (T-FBK-01 parte M3.h) | B | H9 |
 | T-M3H-C07-04 | Campioni persi in un pixel: regola di L3, nessun cambio di metodo; pixel con rejection inerte marcati per pixel secondo L3 | B | H4b |
 | T-M3H-C07-05 | Rejection su cosmici: appartenenza esatta su outlier separabili; potenza o controllo di coerenza | E, S | H4b, H10 |
-| T-M3H-COV-01 | Coverage secondo L6, conteggio per pixel, pixel senza copertura invalido, nessun bordo nero nei validi | B, E | H5 |
+| T-M3H-COV-01 | Coverage secondo L6, conteggio per pixel, pixel senza copertura invalido, nessun bordo nero nei validi; `saturated_sample_count` per piano (punto 100 d) | B, E | H5 |
 | T-M3H-BPM-01 | Pixel marcato dalla bad pixel map in un frame: escluso dalla pila in quel pixel, conteggio −1; marcato in tutti → pixel invalido secondo L8 (verifica di F-CAL-04 «la maschera si propaga a stacking») | B | H5 |
 | T-M3H-WGT-01 | Pesi: costanti contro l'oracle, doppio conteggio → stop, pesi non validi → stop | E, B | H6 |
-| T-M3H-EST-01 | Precondizioni dello stimando: dimensioni, layout, unità, esposizione, fase e linearità (H3); WCS e grandezza conservata (H3g): stop solo sulla difformità, ingressi tutti `absent` o tutti `invalid` ammessi con lo stato comune → stop prima di ogni lettura | B | H3, H3g |
+| T-M3H-EST-01 | Precondizioni dello stimando: dimensioni, layout, unità, esposizione, fase e linearità (H3); WCS e grandezza conservata (H3g): stop solo sulla difformità, ingressi tutti `absent` o tutti `invalid` ammessi con lo stato comune → stop prima di ogni lettura; `surface_brightness` con `\|det J_i\|` oltre `scale_rel_tol` → `stack.mismatch.scale` (punto 100 f) | B | H3, H3g |
 | T-M3H-DSC-01 | Ricetta, nodo, chiave e versione dell'algoritmo per ogni metodo | B | H3 |
 | T-M3H-MSR-01 | `measure` d'uscita, `variance_scope`, blocco fra canali, `variance.fixed_weight_approximation`, `variance_absent` (richiede C4v di M3.c e D5 di M3.d; il codice `variance.fixed_weight_approximation` esiste già); righe assenti per `median` e `winsorized` e stop del consumatore per riferimento (L1) | B | H7a, H7b, H8 |
 | T-M3H-RPT-01 | Report completo, campo per campo, contro l'oracle, compresi saturazione valutata della pila (vera e falsa, con l'elenco dei frame) e politica dei pixel con coverage in `(0, 1)`; indipendente dai blocchi | B, E | H8 |
@@ -347,7 +357,7 @@ Test già in `docs/test-matrix.md` assegnati a M3.h (`grep -n "M3.h" docs/test-m
 | T-M3H-SNR-01 | SNR e bias per metodo contro il modello; nuvole e rumore correlato come caratterizzazione | S, C | H10 |
 | T-M3H-SIG-01 | Perdita di segnale: flusso di sorgenti note dopo la pila, per metodo, con e senza rejection, contro la verità della fixture | S | H10 |
 | T-M3H-ART-01 | Artefatti: nessuna struttura spuria alle transizioni di coverage e di conteggio, residui di cosmici rifiutati, bordi | B, S | H10 |
-| T-M3H-BIAS-01 | Bias di valore e di varianza con pesi stimati dai dati (L5 B) e con rejection, a pesi congelati, contro la varianza empirica Monte Carlo (C-07 campo 6); piano `κ` di `median` e `winsorized` contro la varianza empirica per pixel, con frame di varianza diversa e master comuni registrati (L1) | S, C | H10 |
+| T-M3H-BIAS-01 | Bias di valore e di varianza con pesi stimati dai dati (L5 B) e con rejection, a pesi congelati, contro la varianza empirica Monte Carlo (C-07 campo 6); piano `κ` di `median` e `winsorized` contro la varianza empirica per pixel, con frame di varianza diversa e master comuni registrati (L1); caso «master registrati con dithering» (punto 100 c) | S, C | H10 |
 | T-M3H-PUB-01 | PUB-REG-01 (FITS decompressi con SHA-256 verificato, punto 24): ripetibilità, `Neff`, coverage, report; sulla pila lista, PSF, stato G-PSF ed esito G-NOISE-L misurati e registrati (dato reale profondo del Gate M3, punto 40) | R | H11 |
 | T-M3H-STC-01 | Covarianza locale dello stampo e del filtrato per pullback (righe della pila, del resampling, master comuni) contro l'oracle esatto di H2b/H2c; funzione esportata di O6 con l'interfaccia del fornitore di G7 (punto 52 c): forma densa e forma per coppie uguali entrata per entrata, insieme `D` dichiarato uguale a quello dell'oracle (separazioni dei master comprese) e simmetrico, coppie fra canali per `rgb` contro l'oracle, pila senza righe o ingresso senza riferimento → `var.marginal_input`, 0 calcoli | E, B | H7c |
 | T-M3H-SBG-01 | Fondo sulla pila: valore uguale alla funzione di E5, incertezza per pullback contro l'oracle; `marginal` senza riferimento, o pila con `median`/`winsorized` (L1) → `var.marginal_input`, 0 calcoli | E, B | H7c |
@@ -365,12 +375,12 @@ Test già in `docs/test-matrix.md` assegnati a M3.h (`grep -n "M3.h" docs/test-m
 
 | ID | Test | Unità |
 |---|---|---|
-| F-STK-01 | T-M3H-C07-01, 02, 03, 04, 05, T-M3H-DSC-01, T-M3H-EST-01, T-M3C-VAR-08, T-M3C-VAR-11, T-M3H-SNR-01, T-M3H-SIG-01, T-M3H-ART-01, T-M3H-PUB-01 | H3, H3g, H4b, H7a, H7b, H9, H10, H11 |
+| F-STK-01 | T-M3H-LAM-01, T-M3H-C07-01, 02, 03, 04, 05, T-M3H-DSC-01, T-M3H-EST-01, T-M3C-VAR-08, T-M3C-VAR-11, T-M3H-SNR-01, T-M3H-SIG-01, T-M3H-ART-01, T-M3H-PUB-01 | H3, H3g, H4b, H7a, H7b, H9, H10, H11 |
 | F-STK-02 | T-M3H-COV-01, T-M3H-BPM-01, T-STK-03 | H5 |
 | F-STK-03 | T-STK-03, T-M3H-WGT-01, T-M3H-RPT-01, T-M3H-MSR-01, T-M3H-DET-01, T-M3H-MEM-01, T-M3H-JOB-01, T-M3H-BIAS-01 | H6, H8, H9, H10 |
-| C-07 | T-M3H-C07-01…05, T-M3H-DSC-01, T-M3H-EST-01, T-M3H-COV-01, T-M3H-WGT-01, T-M3H-RPT-01, T-M3H-SNR-01, T-M3H-SIG-01, T-M3H-ART-01, T-M3H-BIAS-01, T-M3H-DET-01, T-M3H-MEM-01, T-STK-03 (un test per ciascuno dei campi 2, 4, 6, 7, 8, 9, 10, 11) | H3…H10 |
+| C-07 | T-M3H-LAM-01, T-M3H-C07-01…05, T-M3H-DSC-01, T-M3H-EST-01, T-M3H-COV-01, T-M3H-WGT-01, T-M3H-RPT-01, T-M3H-SNR-01, T-M3H-SIG-01, T-M3H-ART-01, T-M3H-BIAS-01, T-M3H-DET-01, T-M3H-MEM-01, T-STK-03, T-M3H-MSR-01, T-M3H-BPM-01, T-M3H-JOB-01, T-M3H-PUB-01 (i test di C-07 §12; ogni campo da 2 a 11 ha almeno un test) | H3…H11 |
 | ADR-03.b | righe di `M3b.tsv` più T-M3H-EST-01 (riga `stack` di §b.14), T-M3H-COV-01 (§b.5, §b.6, regola della maschera di L8) | H3, H5 |
-| ADR-17.b | righe delle mappe di M3.c…M3.g più T-M3C-VAR-08, T-M3C-VAR-11, T-M3H-MSR-01 (§b.6, §b.8 e l'emendamento di L1) | H7a, H7b, H10 |
+| ADR-17.b | righe delle mappe di M3.c…M3.g più T-M3C-VAR-08, T-M3C-VAR-11, T-M3H-MSR-01, T-M3H-LAM-01 (§b.6, §b.8, gli emendamenti di L1 e di L21) | H4c, H7a, H7b, H10 |
 | ADR-09.b, D-09.b | test statistici eseguiti dalla slice (deciso dal coordinatore, punto 9): T-M3C-VAR-08 (parte MC), T-M3H-C07-05, T-M3H-SNR-01, T-M3H-SIG-01, T-M3H-BIAS-01, T-M3H-SNL-01, T-M3H-SFT-01, T-M3H-SDET-01. In `tests/trace/M3b.tsv` le due righe sono vuote (righe 7 e 10) | H4b, H7c, H7d, H10 |
 | ADR-06 | T-M3H-MEM-01 (emendamento di H0), T-M3H-SMEM-01 (emendamento di H0s). ADR-06 non è nella chiusura di M3.h (calcolata con `prereq_map` e `closure` di `tools/trace.py`): riga aggiunta per l'emendamento, non richiesta dalla verifica | H9, H9s |
 | F-CAL-04 | test di M3.c più T-M3H-BPM-01 (propagazione allo stack, rinvio di M3.c) | H5 |
@@ -386,7 +396,7 @@ Test già in `docs/test-matrix.md` assegnati a M3.h (`grep -n "M3.h" docs/test-m
 
 ## 9. Lacune dei contratti
 
-Il piano non le decide. Fatti, opzioni e raccomandazione in `docs/decisions/M3h-lacune.md`; le decide il coordinatore prima di H0 (tutte quelle il cui esito entra nel testo di C-07 o negli emendamenti) o dell'unità indicata.
+Decise dal coordinatore: L1-L15, L18, L19 al punto 77, L16, L17, L20 prima (punti 65 d, 53, 51 b); esiti e precisazioni in fondo a ogni lacuna di `docs/decisions/M3h-lacune.md`, scelte di H0 in «Scelte di H0». **L21** (blocco fra canali di una pila `median` o `winsorized` da ingressi `rgb` `marginal`) decisa = D al punto 100 (a): `λ_T` esatto a `m` finito, unità H4c. L'elenco qui sotto resta come indice delle domande.
 
 - **L1** — varianza, righe esposte, `Neff` e pesi dei metodi robusti a ordine (mediana, winsorized): ADR-17.b §b.6 copre solo pesi fissati. Prima di H0.
 - **L2** — rejection insieme ai pesi e a frame di rumore diverso. Prima di H0.
@@ -408,6 +418,7 @@ Il piano non le decide. Fatti, opzioni e raccomandazione in `docs/decisions/M3h-
 - **L19** — completezza e falsi positivi della detection sulla pila: riferimento valido per un campo correlato, caratterizzazione di classe C o fuori. Prima di H0s.
 - **L20** — pila `rgb` in `stack.stars`: piano di detection, lista, PSF, G-PSF e G-NOISE-L per canale (richieste R1 di M3.q, D3 di M3.n, R1 di M3.o). **Decisa dal coordinatore** (punto 51 b): A.
 - **L15** — misura del costo delle covarianze per riferimento: ADR-17.b §b.4 la assegna a M3.h, `plans/M3.md` mette B1 in M3.s. Prima di H9.
+- **L21** — blocco fra canali delle pile `median` e `winsorized` su ingressi `rgb` `marginal` (nata in H0). **Decisa** = D (punto 100 a), unità H4c.
 
 ## 10. Gate M3.h
 
@@ -442,7 +453,7 @@ Ogni dichiarazione di chiusura cita comando, commit, passati/totali, elenco dei 
 - **Interfacce di M3.c, M3.d e M3.g non ancora scritte** (I2, I3, I8; `variance_scope` di C4v, `channel_covariance` di D5, tipo «riga» di M3.d): se M3.c non espone C9 e C6 (I2) o M3.g non espone le righe, H7a non può calcolare il termine dei master; si dichiara il blocco, non si ripiega su frame indipendenti (vietato da ADR-17.b §b.6, «il termine dei master è parte della varianza di ogni pila che dichiara una varianza»).
 - **Costo del pullback per stella** (H7c, H7d): con L16 = B il sandwich chiede solo il pullback delle `p` righe di `JᵀW`, `O(p·n·K·ℓ)` (con `p = 5`: circa 2,7·10⁵); con L17 A la covarianza dei residui della finestra del fondo di `n_f` pixel aggiunge `O(n_f²·K·ℓ)` e uno sbiancamento `O(n_f³)` a blocchi; con migliaia di stelle è il passo più caro della slice. Contatori in H9s (L15), nessuna soglia inventata; un costo inaccettabile riapre ADR-17.b §b.4, non toglie le correlazioni in silenzio (un fit che le ignora è vietato, non un ripiego); un budget insufficiente è uno stop.
 - **Costo del pullback** (ADR-17.b §b.4: `O(K·ℓ)` per pixel, stima non misurata): un costo inaccettabile riapre ADR-17.b, non cambia il modello in silenzio; un budget insufficiente è uno stop.
-- **Mediana e winsorized senza modello di varianza a pesi fissati** (L1): se il coordinatore li esclude, il metodo robusto P0 è `mean` + `sigma_clip`, inerte fino a `n = 10` con `κ = 3` (Samuelson, C-02.b); i cosmici con `N` piccolo restano nella pila, dichiarati come limite. Se li ammette con L1 B, la pila con mediana o winsorized non serve ai consumatori per riferimento (stop dichiarato; conseguenza per l'utente scritta in L1).
+- **Mediana e winsorized senza modello di varianza a pesi fissati** (L1): se il coordinatore li esclude, il metodo robusto P0 è `mean` + `sigma_clip`, inerte fino a `n = 10` con `κ = 3` (Samuelson, C-02.b); i cosmici con `N` piccolo restano nella pila, dichiarati come limite. Ammessi con L1 = B (punto 77): la pila con mediana o winsorized non serve ai consumatori per riferimento (stop dichiarato; conseguenza per l'utente scritta in L1).
 - **Stimando non stazionario** (L10): fondo e trasparenza che cambiano fra frame danno bias senza normalizzazione; misurato come caratterizzazione, non corretto (F-STK-05 è P1).
 - **Test statistici lunghi** (H10): esecuzione seriale; mai alzare il timeout.
 - Una funzione P0 mancante blocca la milestone: nessun metodo, nessuna parte del report e nessun piano si declassa a P1.
@@ -476,8 +487,8 @@ Il registro (appendice D) vince.
 
 ## 15. Chiusura
 
-Stato del gate: aperto. Alternative scartate: nessuna in questo piano; le scelte aperte sono in L1…L20, salvo L17 e L20 decise (punti 53 e 51 b).
+Stato del gate: aperto. Alternative scartate: in `docs/decisions/M3h-lacune.md` (opzioni di ogni lacuna) e in C-07 §4; nessuna lacuna aperta.
 
 ## 16. Prossimo comando
 
-`python3 -S tools/trace.py ids --stage M3.h`; poi `git status --short --branch` e `codegraph sync`. Primo passo: decisioni del coordinatore su L1…L11 e L13 (bloccano H0; L18 e L19 bloccano H0s; L16, L17 e L20 decise), poi H0 (contratto C-07 con review) e H1 (protocollo). Primo test rosso, dopo H0: T-M3H-C07-02, ricetta `sigma_clip` con `N = 2` → stop di dominio prima di ogni lettura di campioni.
+`python3 -S tools/trace.py ids --stage M3.h`; poi `git status --short --branch` e `codegraph sync`. Prossimi passi: review di H0 (`tools/review.sh M3h-H0-round1`), `python3 -S tools/m3h_conti.py`, H1 (protocollo) e H0s dopo E0b di M3.e. Primo test rosso, dopo H0: T-M3H-C07-02, ricetta `sigma_clip` con `N = 2` → `stack.method_domain` prima di ogni lettura di campioni.

@@ -48,6 +48,8 @@ Invarianti verificati in ogni immagine prodotta da un operatore:
 - un pixel con un bit acceso ha campione NaN e varianza NaN (T-M2A-08);
 - la maschera di un output è l'unione dei bit degli input sullo stesso pixel più quelli dell'operatore (T-M2E-14).
 
+Testo emendato del terzo punto (H0 di M3.h, L8 = A, punto 77 di `docs/decisions/M3-interfacce.md`): per gli operatori di combinazione di frame vale la regola della riga `stack` di §b.14, non l'unione.
+
 Un pixel invalido non riceve mai epsilon, zero o interpolazione.
 
 ### Metadati
@@ -500,7 +502,7 @@ Le altre capability elencate al §7.3 riga 699 hanno già un tipo: CFA è `plane
 
 ### b.14 Tabella delle operazioni e ADR-16.b §b.2
 
-Le righe di R1 restano. `calibrate` resta la riga della ricetta `.a` (ADR-16.a: quattro ingressi `raw`). La calibrazione `.b` usa tre righe nuove, assegnate a ogni ingresso dal suo ruolo e dal suo stato dichiarato secondo ADR-16.b §b.2; il debayer (F-CAL-08, C-03) usa la quarta, `demosaic`; il resampling (F-REG-03, C-06) usa la quinta, `resample`:
+Le righe di R1 restano. `calibrate` resta la riga della ricetta `.a` (ADR-16.a: quattro ingressi `raw`). La calibrazione `.b` usa tre righe nuove, assegnate a ogni ingresso dal suo ruolo e dal suo stato dichiarato secondo ADR-16.b §b.2; il debayer (F-CAL-08, C-03) usa la quarta, `demosaic`; il resampling (F-REG-03, C-06) usa la quinta, `resample`; la pila (F-STK-01, C-07) la sesta, `stack`:
 
 | Operazione | Ingressi (ADR-16.b §b.2) | Fase ammessa | Linearità ammessa |
 |---|---|---|---|
@@ -509,10 +511,11 @@ Le righe di R1 restano. `calibrate` resta la riga della ricetta `.a` (ADR-16.a: 
 | `calibrate_master_prepared` | `D'`, `DF'`, flat `corrected_unnormalized`, flat `calibrated` | `raw`, `calibrated` | `linear` |
 | `demosaic` | immagine `cfa` calibrata: uscita di un nodo di calibrazione del progetto, oppure FITS con fase `calibrated` dichiarata | `calibrated` | `linear` |
 | `resample` | immagine calibrata: uscita di un nodo di calibrazione o di debayer del progetto, oppure FITS con fase `calibrated` dichiarata | `calibrated` | `linear` |
+| `stack` | frame allineati sulla stessa griglia: uscite di nodi `warp.resample` del progetto, oppure FITS con fase `calibrated` dichiarata (C-07 §2.1) | `calibrated` | `linear` |
 
 Regole (T-M3A-TYP-18):
 
-- `prestacked` non è ammessa in nessuna delle cinque righe.
+- `prestacked` non è ammessa in nessuna delle sei righe.
 - Esito di `require_operation_allowed`: codici di R1, la fase prima della linearità (`op.phase_blocked`, `op.linearity_blocked`), con il ruolo dell'ingresso nel contesto.
 - Nell'analisi (G-CAL, ADR-16.b §b.1) un master fuori dalla sua riga è `excluded` con motivo `phase` o `linearity` (ADR-16.b §b.3), non uno stop. Un light fuori dalla sua riga ferma l'analisi con quei codici, perché senza light non esiste alcuna ricetta. Nel preflight del nodo valgono ADR-16.b §b.8 e §b.9.
 - Un master di stato `unknown`, `scaled` o incompleto non ha riga: è `excluded` per stato (ADR-16.b §b.2) prima del controllo di fase.
@@ -535,6 +538,12 @@ Regole della riga `resample` (decisione L15 di `docs/decisions/M3g-lacune.md`, p
 - Fase dell'uscita `calibrated`, copiata dall'ingresso: il resampling non impila e non calibra. L'uscita porta `demosaic` assente (§b.3), `variance_scope = marginal` se ha il piano di varianza e assente altrimenti (ingresso senza varianza, L10 A; §b.4 vieta la portata senza piano), coverage presente, `conserved_quantity` dichiarata (§b.20) e `samples.interpolated` in `measure` (§b.13).
 - Ingresso con coverage presente (L16, punto 76 e decisione del coordinatore sulla revisione di G0a): dopo fase e linearità, sulla presenza del campo `coverage` e non sui suoi valori, `unsupported`, `resample.input_coverage`, 0 calcoli. Una coverage composta non è esatta (la frazione per cella non dice quale parte è coperta) e la calibrazione fa lo stesso (`calib.coverage_input`). La regola vale anche per la funzione pura di G6 chiamata senza preflight. Un doppio ricampionamento non è P0: si compongono le trasformazioni in un solo passo.
 - Le funzioni pure di resampling (righe, kernel, operatore su un'immagine in memoria) non passano dal preflight sulla fase e la linearità: chi le chiama senza il job (per esempio Q13 di M3.q) dichiara fase e linearità dei suoi ingressi. La riga si applica al job `warp.resample`.
+
+Regole della riga `stack` (decisioni L8, L9 e L11 di `docs/decisions/M3h-lacune.md`, punto 77; contratto C-07; T-M3H-EST-01, T-M3H-COV-01, T-M3H-JOB-01):
+
+- Esito di `require_operation_allowed` come per le altre righe, nel preflight e prima di ogni lettura di campioni: fase prima della linearità. `raw` e `prestacked`: `incompatible`, `op.phase_blocked` (una pila di pile è F-STK-07, P1); linearità `nonlinear` o `unknown`: `incompatible`, `op.linearity_blocked`.
+- Fase dell'uscita `prestacked`, nessun valore nuovo dell'enum: il significato di `prestacked` in R1 («calibrato e prestacked importati») si estende a «impilata, importata o prodotta»; la provenienza la dice il DAG (una pila importata non ha nodi a monte). L'uscita porta `lin = linear`, `demosaic` assente, coverage presente, `conserved_quantity` e `wcs_status` comuni agli ingressi (§b.20), `measure` = `merge_measure` più i codici di C-07 §7.4.
+- **Maschera degli operatori di combinazione.** Pixel valido della pila: nessun bit. Pixel invalido (campioni validi sotto il minimo per pixel, insieme tenuto sotto `clip_min_kept`): `support_incomplete` più l'unione dei bit dei campioni del pixel; pixel `result_nonfinite`: il bit 8 più la stessa unione. Sostituisce, per questi operatori, il terzo invariante di ADR-03.a; la regola è una proprietà dichiarata nella voce del registro di `stack.combine` e la verifica la suite di conformità (punto 72 a), non `operator_output_invariants_hold`, che vede solo l'uscita. Il conteggio dei campioni per pixel non usa `coverage_plane` (§b.5): sono gli artefatti per ruolo di C-07 §7.3.
 
 ### b.15 Modifiche a §b.1–b.11 e ad ADR-03.a
 
