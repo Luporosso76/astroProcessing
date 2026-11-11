@@ -1,12 +1,14 @@
-# Lacune di M3.d: domande aperte per il coordinatore
+# Lacune di M3.d: decisioni del coordinatore
 
-Stato: **APERTE**, salvo L5, L12 e L13, **decise dal coordinatore** con le decisioni sulle interfacce fra le slice dell'11/11/2026 (`docs/decisions/M3-interfacce.md`, punti 1, 2, 10, 17, 18, 30). Le altre non sono decise qui: per ognuna fatti, opzioni e raccomandazione. Le decide il coordinatore in D0a, con le regole di `AGENTS.md` (decisione tecnica dopo le evidenze, registrata qui). Nessuna richiede l'utente: non toccano GUI, licenze, costi o credenziali.
+Stato: **DECISE**. L5, L12 e L13 sono decise dalle decisioni sulle interfacce fra le slice (`docs/decisions/M3-interfacce.md`, punti 1, 2, 10, 17, 18, 30); L1-L4, L6-L11 e L14-L16 dal coordinatore al punto 69 della stessa raccolta. Fatti e opzioni di ogni lacuna restano sotto, con la decisione in testa. Nessuna richiede l'utente: non toccano GUI, licenze, costi o credenziali.
 
 Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (registro, appendice D; §8.4, §10.4, §11.4); `docs/contracts/ADR-03-pixel-maschere.md`, `ADR-09-algoritmi.md`, `ADR-17-varianza.md`, `ADR-16-stati-master.md`, `ADR-08-decoder-pack.md`, `ADR-06-budget-scheduler.md`, `ADR-07-cpu-simd.md`, `BASE-confini.md`; `plans/M3.md`, `plans/M3a.md`; `plans/M3c.md` e `docs/decisions/M3c-lacune.md` (worktree `m3c-plan`, commit `15a7d04`, sola lettura; alla riconciliazione il piano M3.c riconciliato del worktree `m3c-c0c`); codice letto in sola lettura sul checkout principale, albero `2f4d34e`.
 
 ---
 
 ## L1. RCD edge-aware come default e drizzle CFA, contro un solo kernel lineare a pesi fissi
+
+**DECISA: A, coordinatore, punto 69 (`docs/decisions/M3-interfacce.md`).** Un solo kernel lineare a pesi fissi scelto in D3 fra i candidati lineari; RCD misurato in D3 come riferimento di caratterizzazione (classe C, fuori da P0, solo nell'harness e sulle fixture di sviluppo, con la stessa definizione delle metriche dei candidati lineari); se il divario di RCD sul miglior candidato lineare supera il margine scritto in D1, il coordinatore propone l'unità P1 edge-aware (opzione B) con il suo contratto e lo dice all'utente. L'emendamento di `plans/M3a.md` riga 243 resta non applicato per questo motivo; il drizzle resta F-STK-06 in M6.e.
 
 **Domanda.** Il metodo P0 del debayer è un kernel lineare a pesi fissi (ADR-09.b) o un metodo edge-aware come RCD, con il drizzle CFA per lo stacking?
 
@@ -30,6 +32,8 @@ Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (registro, appendice D; �
 
 ## L2. Ammissione dell'ingresso del debayer
 
+**DECISA: A, coordinatore, punto 69 (`docs/decisions/M3-interfacce.md`).** Riga `demosaic` in ADR-03.b §b.14: layout `cfa`, fase `calibrated`, linearità `linear`; `raw` e `prestacked` danno `op.phase_blocked`; origine dell'ingresso nella provenance; un master è fermato con un codice di C-03; nero non sottratto ammesso e propagato da `merge_measure`. Scritta in D0a.
+
 **Domanda.** Quali immagini il debayer accetta (fase, linearità, origine, ruolo) e con quali codici si ferma?
 
 **Fatti.**
@@ -52,6 +56,8 @@ Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (registro, appendice D; �
 
 ## L3. «Pattern incoerente col crop»
 
+**DECISA: A, coordinatore, punto 69 (`docs/decisions/M3-interfacce.md`).** Due controlli: (1) light RAW, pattern e offset di `cfa` contro il record del decoder nella provenance del nodo `.b`, differenza → stop; (2) FITS, offset riferiti al pixel (0, 0) dell'immagine, `roi_x` e `roi_y` fuori dal pattern, limite dichiarato. Non si adotta lo stop su `XORGSUBF` o `YORGSUBF` dispari (opzione D).
+
 **Domanda.** Che cosa verifica il debayer per fermarsi su un pattern incoerente col crop, e su quali dati?
 
 **Fatti.**
@@ -68,11 +74,13 @@ Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (registro, appendice D; �
 - C. Come A, più una regola che compone `roi_x`, `roi_y` con gli offset per i FITS.
 - D. Come A, più uno stop per i FITS con `XORGSUBF` o `YORGSUBF` dispari (codice di C-03): un sottoquadro a origine dispari è il caso in cui un offset riferito al sensore e uno riferito ai dati divergono.
 
-**Raccomandazione: A.** Il controllo (1) è l'unico che un dato reale del prodotto può far fallire (un pattern alterato fra decoder e calibrazione) e usa solo campi già registrati; B non verifica niente oltre il tipo e non soddisfa il gate; C inventa una convenzione per `XORGSUBF` che nessuna fonte fissa. D è più prudente di A ma ferma anche i file corretti, i cui offset sono già riferiti ai dati come memorizzati (ADR-03.a riga 63) e quindi validi qualunque sia `XORGSUBF`; resta l'alternativa se il coordinatore preferisce non fidarsi dell'offset dichiarato da chi ha scritto il file. Interfaccia con M3.c: richiesta a C8 di scrivere il record del decoder del light nella provenance del nodo `.b` in forma leggibile, **accolta dal coordinatore (punto 30)**: C8 del piano M3.c riconciliato scrive i campi della riga «Crop e geometria CFA» di ADR-08.b §2.9 (pattern risultante, crop con la parità dei margini, `cfa_color_index`, `flip`), prova T-M3C-PROV-01; il controllo (1) è quindi verificabile. La lacuna resta da decidere nel merito in D0a.
+**Raccomandazione: A.** Il controllo (1) è l'unico che un dato reale del prodotto può far fallire (un pattern alterato fra decoder e calibrazione) e usa solo campi già registrati; B non verifica niente oltre il tipo e non soddisfa il gate; C inventa una convenzione per `XORGSUBF` che nessuna fonte fissa. D è più prudente di A ma ferma anche i file corretti, i cui offset sono già riferiti ai dati come memorizzati (ADR-03.a riga 63) e quindi validi qualunque sia `XORGSUBF`; resta l'alternativa se il coordinatore preferisce non fidarsi dell'offset dichiarato da chi ha scritto il file. Interfaccia con M3.c: richiesta a C8 di scrivere il record del decoder del light nella provenance del nodo `.b` in forma leggibile, **accolta dal coordinatore (punto 30)**: C8 del piano M3.c riconciliato scrive i campi della riga «Crop e geometria CFA» di ADR-08.b §2.9 (pattern risultante, crop con la parità dei margini, `cfa_color_index`, `flip`), prova T-M3C-PROV-01; il controllo (1) è quindi verificabile. (Testo della bozza; la decisione è in testa a questa lacuna.)
 
 ---
 
 ## L4. Bordi e vicini invalidi
+
+**DECISA: A, con la riga di un campione d'uscita invalido = (i), coordinatore, punto 69 (`docs/decisions/M3-interfacce.md`).** Unione dei bit dei campioni del supporto, supporto fuori immagine → bit 9, campione e varianza NaN sui piani invalidi, nessuna rinormalizzazione; `demosaic_rows` su un campione d'uscita invalido si ferma con errore tipizzato `invalid_input` (codice di C-03), mai una riga vuota e mai `std::optional`.
 
 **Domanda.** Che cosa fa il kernel quando il supporto esce dall'immagine o contiene campioni invalidi?
 
@@ -105,6 +113,8 @@ Effetto sul piano: D4a ridotta ai tipi `demosaic` (§5, §6.1, §7).
 
 ## L6. Residenza a blocchi con alone e digest consumato
 
+**DECISA: A, coordinatore, punto 69 (`docs/decisions/M3-interfacce.md`).** Residenze `intera` e `blocchi` dichiarate prima dell'esecuzione; nei blocchi il task legge le righe d'alone rileggendo per intero, con `read_tile`, i blocchi di P0 che le contengono, ogni byte verificato contro il digest del proprio blocco. Scritta in ADR-06 come regola generale per ogni operatore a blocchi con supporto a raggio fisso sulla stessa griglia (D0a; le trasformazioni geometriche scrivono la propria regola); verifica T-M3BASE-11 nella variante a blocchi (D8).
+
 **Domanda.** Come legge il job del debayer un'immagine più grande del budget, visto che ogni riga d'uscita dipende da righe vicine dell'ingresso?
 
 **Fatti.**
@@ -129,6 +139,8 @@ Effetto sul piano: D4a ridotta ai tipi `demosaic` (§5, §6.1, §7).
 
 ## L7. Percorso AVX2 del kernel
 
+**DECISA: A, coordinatore, punto 69 (`docs/decisions/M3-interfacce.md`).** Codice scalare comune ai due percorsi; verifica con `ASTRO_TEST_SIMD=avx2` sulle stesse attese; un kernel AVX2 dedicato è un'unità separata col suo confronto e il suo bound.
+
 **Domanda.** Il debayer ha un kernel AVX2 proprio?
 
 **Fatti.** ADR-07.a: due percorsi dichiarati, `simd` nella ricetta, percorso nel campo `backend` del nodo e nella chiave; ogni percorso ha il bound della propria sequenza. Precedente: decisione «Kernel dei due percorsi» di B5 (`docs/decisions/M3b-lacune.md`) e raccomandazione L5 di `docs/decisions/M3c-lacune.md`: codice scalare comune ai due percorsi, verifica con `ASTRO_TEST_SIMD=avx2` sulle stesse attese.
@@ -140,6 +152,8 @@ Effetto sul piano: D4a ridotta ai tipi `demosaic` (§5, §6.1, §7).
 ---
 
 ## L8. Metriche, riferimento e margine delle soglie P, criterio di scelta
+
+**DECISA: A, con A-art, coordinatore, punto 69 (`docs/decisions/M3-interfacce.md`).** Metriche definite sull'immagine d'uscita contro la verità della scena, con la stessa formula per ogni metodo; riferimento = la stessa metrica del bilineare calcolata dall'oracle, margine in C-03; criterio di scelta fissato prima del confronto (fra i candidati entro le soglie di aliasing e risoluzione, errore colore minimo); artefatti come metrica P su fixture a gradino (A-art), non classe C. I numeri li fissa D0b e li congela D1.
 
 **Domanda.** Come si definiscono errore colore, aliasing e risoluzione, con quale riferimento e margine, e con quale regola si nomina il metodo?
 
@@ -166,6 +180,8 @@ Per gli artefatti, sottoscelta:
 
 ## L9. Coverage in ingresso e varianza assente
 
+**DECISA: A, coordinatore, punto 69 (`docs/decisions/M3-interfacce.md`).** Coverage in ingresso → stop con un codice di C-03 prima di ogni calcolo; varianza assente → uscita senza varianza, senza `variance_scope` e senza blocco, con `variance.absent` derivato da `measure_limits`.
+
 **Domanda.** Cosa fa il debayer con un ingresso che porta una coverage, o che non ha varianza?
 
 **Fatti.**
@@ -180,6 +196,8 @@ Per gli artefatti, sottoscelta:
 
 ## L10. Dato reale PUB-CFA-01: linearità e unità non dichiarate
 
+**DECISA: A, coordinatore, punto 69 (`docs/decisions/M3-interfacce.md`).** Dichiarazioni esplicite nel test (`lin = linear`, `unit = adu`, origine `declared`, `saturation_adu` compreso) sul light prima della calibrazione 000, con il limite «dichiarazione, non attestazione della fonte» e «pattern dall'header, non verificato in modo indipendente» nel record di D11; nessuna verità dei canali (classe R).
+
 **Domanda.** Come entra PUB-CFA-01 nella calibrazione 000 e nel debayer, visto che l'header non dichiara linearità e unità?
 
 **Fatti.** `docs/datasets/PUB-CFA-01.md`: FITS BITPIX 16, `BAYERPAT = 'GRBG'`, senza `XBAYROFF`, `YBAYROFF`, `BUNIT`, `LINEAR`; l'import dichiara offset (0, 0) e fase `raw`; la linearità resta `unknown`. Header letto in sola lettura (`data/public/zenodo-17843622/first_sub.fits`, prime 2880·10 byte): anche `SATURATE` e `ROWORDER` mancano; `XORGSUBF = YORGSUBF = 0`; `BZERO = 32768`, `BSCALE = 1`; `CREATOR = 'ZWO Seestar S30'`. La calibrazione `.b` richiede `linear` e unità `adu` per il light (ADR-16.b §b.2; ADR-03.b §b.14). Il pattern GRBG è dell'header di quel dispositivo; «verifica per camera in M3.d». Il file non contiene una verità del pattern indipendente dall'header, né un orientamento dichiarato (L14), né un limite radiometrico (L15).
@@ -191,6 +209,8 @@ Per gli artefatti, sottoscelta:
 ---
 
 ## L11. Forma della dichiarazione del rinvio di X-Trans
+
+**DECISA: A, coordinatore, punto 69 (`docs/decisions/M3-interfacce.md`).** Il rinvio di X-Trans si dichiara nel campo 10 di C-03 e nei suoi limiti (testo scritto da D0b) e nei rinvii del piano (§12); T-M3D-XT-01 verifica gli stop esistenti (`raw.xtrans`, `fits.bayer_pattern`) sul percorso che porterebbe al debayer. Nessun codice proprio del debayer per X-Trans. Nessun testo normativo esistente da emendare in D0a.
 
 **Domanda.** Dove e come si dichiara che il debayer X-Trans è rinviato?
 
@@ -206,7 +226,7 @@ Per gli artefatti, sottoscelta:
 
 **DECISO DAL COORDINATORE** (`docs/decisions/M3-interfacce.md`, punti 2 e 30). 26 byte per campione quando entra `CHANCOV` (M3.d, D5: `2^28 · 26 + 16 MiB = 6 672 MiB`); 34 byte quando entra l'HDU `COVERAGE` (M3.g, G10: `2^28 · 34 + 16 MiB = 8 720 MiB`).
 
-Effetto sul piano: D0a emenda ADR-03.b §b.8 (la riga 381 attribuisce oggi i 26 byte a `COVERAGE`); D5 porta il limite a 26 byte, conta `CHANCOV` nel picco del preflight se l'HDU esiste e riesegue T-M2A-05 sul nuovo confine. T-M3A-TYP-11 (limiti con `COVERAGE`, stadio M3.g) si esegue solo in M3.g, dove nasce l'HDU `COVERAGE`; in M3.d si riesegue T-M2A-05 sul confine a 26 byte (deciso dal coordinatore, punto 30, che precisa il punto 2: la deviazione segnalata dalla bozza è chiusa).
+Effetto sul piano: D0a ha emendato ADR-03.b §b.8 (i 26 byte erano attribuiti a `COVERAGE`); D5 porta il limite a 26 byte, conta `CHANCOV` nel picco del preflight se l'HDU esiste e riesegue T-M2A-05 sul nuovo confine. T-M3A-TYP-11 (limiti con `COVERAGE`, stadio M3.g) si esegue solo in M3.g, dove nasce l'HDU `COVERAGE`; in M3.d si riesegue T-M2A-05 sul confine a 26 byte (deciso dal coordinatore, punto 30, che precisa il punto 2: la deviazione segnalata dalla bozza è chiusa).
 
 ---
 
@@ -219,6 +239,8 @@ Effetto sul piano: ordine e fasi di §5; impatto di §2 da ricalcolare sull'albe
 ---
 
 ## L14. Rotazione e orientamento contro il pattern dichiarato
+
+**DECISA: A, coordinatore, punto 69 (`docs/decisions/M3-interfacce.md`).** Pattern e offset riferiti ai dati come memorizzati (ADR-03.a riga 63, estesa per iscritto a `BAYERPAT` in C-03); `ROWORDER` presente e diverso da `TOP-DOWN` → stop prima di ogni calcolo con un codice di C-03; assente o `TOP-DOWN` → ammesso con il limite nel record e nel report; `flip` del decoder registrato nel report, mai applicato né stop.
 
 **Domanda.** Come rispetta il debayer la condizione «offset e rotazione dichiarati» di C-03 campo 2 e «riconosce pattern, offset e rotazione» di §8.4, visto che un pattern letto con l'orientamento sbagliato cambia colore a ogni riga?
 
@@ -234,11 +256,13 @@ Effetto sul piano: ordine e fasi di §5; impatto di §2 da ricalcolare sull'albe
 - B. Come A, ma con `ROWORDER = 'BOTTOM-UP'` il debayer trasforma il pattern (scambio delle righe del periodo se l'altezza è pari) con la trasformazione dichiarata nel report.
 - C. `ROWORDER` ignorato (comportamento attuale per omissione).
 
-**Raccomandazione: A.** Non sceglie una convenzione che nessuna fonte fissa e non applica in silenzio un pattern forse sbagliato: un `ROWORDER` dichiarato diverso dai dati memorizzati ferma, l'assenza resta un limite scritto. B indovina la convenzione di chi ha scritto il file: è proprio la scelta che F-CAL-08 vieta, salvo una fonte primaria per programma che oggi manca (se emergerà, B si propone come emendamento di C-03). C viola F-CAL-08. Casi in T-M3D-PAT-01 (`BOTTOM-UP` → stop con 0 calcoli; `TOP-DOWN` e assente ammessi; light RAW con `flip ≠ 0`: pattern dei dati memorizzati, `flip` nel report). Interfaccia con M3.c: richiesta a C5 di copiare `metadata.row_order` dal light all'uscita `.b`, **accolta dal coordinatore (punto 30)**: C5 del piano M3.c riconciliato la copia (assente nel light, assente nell'uscita; T-M3A-C01-09 esteso), e il `flip` per il report viene dal record del decoder di C8 (T-M3C-PROV-01). Il controllo sulle CFA del progetto è quindi verificabile; la lacuna resta da decidere nel merito in D0a.
+**Raccomandazione: A.** Non sceglie una convenzione che nessuna fonte fissa e non applica in silenzio un pattern forse sbagliato: un `ROWORDER` dichiarato diverso dai dati memorizzati ferma, l'assenza resta un limite scritto. B indovina la convenzione di chi ha scritto il file: è proprio la scelta che F-CAL-08 vieta, salvo una fonte primaria per programma che oggi manca (se emergerà, B si propone come emendamento di C-03). C viola F-CAL-08. Casi in T-M3D-PAT-01 (`BOTTOM-UP` → stop con 0 calcoli; `TOP-DOWN` e assente ammessi; light RAW con `flip ≠ 0`: pattern dei dati memorizzati, `flip` nel report). Interfaccia con M3.c: richiesta a C5 di copiare `metadata.row_order` dal light all'uscita `.b`, **accolta dal coordinatore (punto 30)**: C5 del piano M3.c riconciliato la copia (assente nel light, assente nell'uscita; T-M3A-C01-09 esteso), e il `flip` per il report viene dal record del decoder di C8 (T-M3C-PROV-01). Il controllo sulle CFA del progetto è quindi verificabile. (Testo della bozza; la decisione è in testa a questa lacuna.)
 
 ---
 
 ## L15. Limiti radiometrici dichiarati
+
+**DECISA: A, coordinatore, punto 69 (`docs/decisions/M3-interfacce.md`).** Ammesso solo con la voce «saturazione valutata» del ruolo `light` del nodo `.b` a `true`, oppure, per un FITS importato, con `saturation_adu` presente e un parametro esplicito della ricetta del debayer (`stop` o `marked_upstream`, senza default); altrimenti stop prima di ogni calcolo del kernel; parametro su un ingresso da nodo → `incompatible`.
 
 **Domanda.** Che cosa verifica il debayer per «limiti radiometrici dichiarati» (C-03 campo 2) e che cosa fa se mancano?
 
@@ -263,6 +287,8 @@ Effetto sul piano: ordine e fasi di §5; impatto di §2 da ricalcolare sull'albe
 ---
 
 ## L16. CFA con varianza e portata assente
+
+**DECISA: B, coordinatore, punto 69 (`docs/decisions/M3-interfacce.md`).** Portata assente con varianza: stop senza dichiarazione esplicita nella ricetta (`input_variance_scope = independent`, origine `declared`); con la dichiarazione, valore e origine nella provenance e nel report; dichiarazione in conflitto con una keyword presente → `incompatible`, `metadata.declared_conflict`.
 
 **Domanda.** Che cosa fa il debayer con una CFA che porta il piano `VARIANCE` ma non `variance_scope`?
 
@@ -300,7 +326,7 @@ Punti applicati (modifiche):
 - Punti 9 e 32: gate con i due comandi `trace.py check` espliciti (`build/dev` + `tmp/dev-full-junit.xml`, `build/release` + `tmp/release-junit.xml`), uscita 0 e «0 non coperti»; `--step trace` informativo. Piano §7 (mappa), §9 punto 7, §13.
 - Punti 10, 18, 34: i test rossi restano nel ramo della loro unità e si fondono col codice dopo il ff del Gate M3.c. Piano §2, §5 (ordine e tabella delle fasi), D4a, §9 punto 8, §11.
 - Punto 47 (a): verificato per unità; nessuna unità di codice di M3.d è indipendente dal codice di M3.c (C4v, nodo `.b`), quindi nessuna si fonde prima del Gate M3.c. Piano §2; L13 qui.
-- Punti 36, 45, 57 (a): ordine sui file condivisi secondo la catena dei gate (M3.c prima, M3.e…M3.m dopo); D4a e D5 partono dal testo di `image.hpp`, `validate_image` e FITS lasciato da C4v di M3.c e DN3 di M3.l; ADR-03.b anche dal testo di DN0 di M3.l (§b.13); §b.8 riga 381 prima D0a, poi G0a di M3.g. Piano §2, §5 (fase 1), D0a, D4a, §9 punto 4, §11.
+- Punti 36, 45, 57 (a): ordine sui file condivisi secondo la catena dei gate (M3.c prima, M3.e…M3.m dopo); D4a e D5 partono dal testo di `image.hpp`, `validate_image` e FITS lasciato da C4v di M3.c e DN3 di M3.l; ADR-03.b anche dal testo di DN0 di M3.l (§b.13); §b.8 («Limiti») prima D0a, poi G0a di M3.g. Piano §2, §5 (fase 1), D0a, D4a, §9 punto 4, §11.
 - Punto 3: consumatori del tipo «riga» aggiornati (M3.g G4/G7, M3.h H7c/H7d, attraverso G7 M3.k, M3.l, M3.i); firma invariata (`source = node_input::ref()`, come in G4 di M3.g). Piano §6.1.
 - Citazioni: `tmp/decisioni-interfacce-M3.md` sostituito da `docs/decisions/M3-interfacce.md`; rimandi ai piani M3.c, M3.e, M3.g, M3.h per numero di riga sostituiti con sezione e unità; tolta la data dall'intestazione del piano.
 - Già applicati dalla bozza e verificati senza modifiche: 4, 7, 15, 16, 19, 23, 27, 28 (oracle razionale nei test, nessuna libreria esterna). Non toccano M3.d: 5, 6, 8, 11-14, 20-22, 24-26, 29, 31, 33, 35 (il codice nuovo di DN3 passa dal debayer solo per `merge_measure`), 37-44, 46, 48-56, 57 (b, c).

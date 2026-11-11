@@ -240,7 +240,7 @@ Conseguenza: i test esistenti che si aspettano true per immagini senza `measure`
 - Sotto-unità, in ordine, una review ciascuna: U13a instradamento, parser DNG e stop sui tag (T-U13-01, 02, 06; CHIUSA il 6 novembre 2026, `docs/evidence/M3a-U13a.md`); U13b deflate, immagine, livelli, metadati, limiti (T-U13-03…05, 07…12, 24; CHIUSA il 6 novembre 2026, `docs/evidence/M3a-U13b.md`). T-U13-12 si esegue con T-M3A-RAW-11 e 12; T-U13-24 parte in U13b (sorgente) e si chiude in M5. Confine fra le due: dopo U13a il decoder del progetto, superati i controlli dei tag, decomprime i segmenti e si ferma con `unsupported`, `raw.dng_decoder_incomplete`, senza immagine; U13b sostituisce questo stop con la costruzione dell'immagine. Modelli nella tabella «Modelli per unità».
 
 ### Emendamenti alle slice successive (prima del loro codice)
-- M3.d: debayer edge-aware (RCD) come default più CFA/Bayer drizzle per lo stacking; il bilineare a pesi fissi resta per la varianza esatta (ADR-09).
+- M3.d: debayer edge-aware (RCD) come default più CFA/Bayer drizzle per lo stacking; il bilineare a pesi fissi resta per la varianza esatta (ADR-09). Non applicato: deciso al punto 69 di `docs/decisions/M3-interfacce.md` (L1 di `docs/decisions/M3d-lacune.md`): un solo kernel lineare a pesi fissi, RCD solo come caratterizzazione in D3 di M3.d; il drizzle resta F-STK-06.
 - M3.q: colore del prodotto da Gaia DR3 anche nel footprint SDSS; SDSS solo come riferimento indipendente nei test.
 - PUB-DEEP-01: stack Seestar di Zenodo 17843622 (CC BY 4.0) al posto del cutout HST (licenza non dichiarata alla fonte).
 - M3.p: licenza di Hipparcos e Tycho-2 letta alla fonte prima di escluderli come complemento di Gaia per le stelle brillanti.

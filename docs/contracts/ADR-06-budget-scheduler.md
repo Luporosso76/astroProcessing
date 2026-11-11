@@ -556,3 +556,108 @@ Riferimento (calcolato a mano sul caso della tabella di R3.2: W = H = 1000, `t` 
 |---|---|
 | T-M3C-MEM-02 | Pianificatore sui casi ba-bi; `bpm_sources` con `frame_count` > 0, con `checkpoint`, con un campo della residenza a blocchi, con valore 3: `resources.planner_input`; `bpm_sources` = 0 lascia invariati i casi a-o e p-z. Job reale con budget = minimo − 1 (stop prima di ogni prenotazione e lettura dei campioni, picco del pool 0, nessun artefatto), = minimo (completato, mappa bit-identica a quella con budget ampio), worker esplicito oltre il budget (stop). Piano nella provenance |
 | T-M3C-MEM-01 (esteso, C11b) | Piano della calibrazione `.b` con lo slot della mappa, residenza intera e a blocchi: incrementi del riferimento sopra contro il calcolo a mano; minimo − 1 → stop prima di ogni prenotazione; minimo → completato |
+
+## Estensione M3.d: alone a blocchi e piano del job del debayer
+
+Perimetro dichiarato prima del codice (decisione L6 di `docs/decisions/M3d-lacune.md`, opzione A). Copre F-RES-03 per il job del debayer (F-CAL-08, C-03) e fissa la regola generale della lettura a blocchi con alone per gli operatori con supporto a raggio fisso sulla stessa griglia. Non copre: checkpoint e resume a metà job (il job del debayer non li dichiara; un checkpoint richiesto è uno stop, sotto «Ingresso»; un job fermato si rilancia come job nuovo); pressione PSI oltre quella già gestita dallo scheduler per ogni job; il kernel AVX2 dedicato.
+
+### Regola generale: supporto a raggio fisso sulla stessa griglia
+
+Si applica a ogni operatore che legge gli ingressi a blocchi e il cui campione d'uscita in una riga dipende dalle righe d'ingresso entro un raggio fisso di `r` righe, con ingresso e uscita sulla stessa griglia di righe (debayer, convoluzioni, filtri; M3.l e M3.m la citano come regola). Un operatore la cui trasformazione cambia la griglia (resampling, M3.g) non la usa: scrive la propria regola, che dichiara per ogni task l'insieme delle righe d'ingresso. I blocchi di P0 non cambiano: non si sovrappongono, e ogni blocco ha il proprio SHA-256 registrato nella passata P0 («Lettura a blocchi degli ingressi», punti 2 e 3).
+
+- Il task legge per intero, con `read_tile`, ogni blocco di P0 che interseca l'insieme di righe d'ingresso che l'operatore dichiara per quel task. Ogni byte che entra nel calcolo è quindi verificato contro il digest del proprio blocco di P0, senza eccezioni per le righe d'alone: blocco diverso da P0, `integrity`, `input.consumed_digest`, con `input`, `blocco` e `regione`.
+- Le righe d'alone non si leggono con una lettura di finestre di righe (`read_fits_rows`): quella non verifica il digest, e un byte non verificato non può entrare nel calcolo.
+- Un blocco letto per intero e verificato vale anche se le sue righe fuori dall'alone non servono: la verifica copre il blocco, non la finestra usata.
+- Raggio fisso: un task che produce le righe d'uscita `[y0, y1)` richiede le righe d'ingresso `[max(0, y0 − r), min(H, y1 + r))`. Con blocchi di `t` righe, il task `k` (righe d'uscita `[k·t, (k + 1)·t)`) legge i blocchi da `k − ceil(r / t)` a `k + ceil(r / t)`, limitati a `[0, T − 1]`: al più `n_b = min(T, 1 + 2·ceil(r / t))` blocchi.
+- Il modello di memoria conta la banda d'ingresso di `n_b` blocchi per ogni task in volo. Una rilettura dei blocchi vicini fra task diversi è prevista e non si memorizza fra task.
+- Equivalenza: tutte le grandezze dell'uscita dell'operatore (campioni, maschera, varianza e ogni altro piano che produce) sono bit-identiche fra residenza `whole` e `blocks`, per ogni `tile_rows` e numero di worker (argomento e limite di «Equivalenza» di R3.2).
+- Prova: ogni operatore che usa la regola esegue T-M3BASE-11 nella variante a blocchi sul proprio job, con un byte cambiato dopo la passata P0 in una riga d'alone (cioè in un blocco vicino a quello delle righe d'uscita del task): `integrity`, `input.consumed_digest`, nessuna pubblicazione.
+
+### Piano del job del debayer
+
+Ingresso: un solo file FITS con immagine `cfa` (ADR-03.b §b.14, riga `demosaic`); uscita `rgb` a tre piani con lo stesso tipo di campione. Il piano si chiude dai soli header (`peek_header`) prima di ogni prenotazione e di ogni lettura di campioni, come per la calibrazione. Il debayer non ha slot di master né di mappa.
+
+#### Ingresso
+
+Campo nuovo di `planner_input` che seleziona il modello del debayer (nome indicativo `debayer_radius` = raggio `r` ≥ 1 del kernel P0, da C-03; 0 lascia invariati i modelli esistenti). Con `debayer_radius` > 0 il pianificatore usa il modello qui sotto, con questi ingressi: `r`; `V` e `I` (nomi indicativi `debayer_variance`, `debayer_invalid_hdu`, valori 0 o 1); `b` (byte per campione grezzo del primario); `input_peak_bytes` = `P`, picco di lettura del file secondo ADR-03.a, «Limiti», punto 3; `out_sample_bytes` = `E` (4 o 8). Stop `invalid_input`, `resources.planner_input` (il job del debayer non usa i campi seguenti, e un campo ignorato sarebbe una scelta nascosta): `frame_count` > 0; `bpm_sources` > 0; `checkpoint` dichiarato; un campo della residenza a blocchi della calibrazione diverso dal valore iniziale (`block_*` non nulli, `normalization_channels` ≠ 1); `debayer_variance` o `debayer_invalid_hdu` fuori da {0, 1}; `out_sample_bytes` diverso da 4 e 8. Viceversa `frame_count` > 0 o `bpm_sources` > 0 con `debayer_radius` > 0 è lo stesso stop, da qualunque dei tre campi selettori lo si guardi.
+
+#### Modello
+
+Simboli: `W`, `H`, `S = W·H`; `b` = |BITPIX| / 8 del primario; `E` = byte del tipo decodificato (4 per f32, 8 per f64), uguale a quello del tipo d'uscita; `I` = 1 se c'è l'HDU `INVALID`; `V` = 1 se c'è l'HDU `VARIANCE` (l'uscita porta allora `VARIANCE` e `CHANCOV`, ADR-17.b §b.4), 0 altrimenti (nessuna varianza né blocco, C-03 campo 7); `r` = raggio in righe del supporto del kernel P0 (C-03, nominato da D3); `P` = picco di lettura del file; `C`, `B`, `M` come in R3.1; `HB_d = 4·(max_header_cards·80 + 2·2880) = 3 223 040`, limite dell'header di uscita con quattro HDU (primario, `INVALID`, `VARIANCE`, `CHANCOV`; la calibrazione ne ha al più tre); `D = 2^20` (buffer di lettura dello staging nel `finalize`); `t` = `tile_rows` (automatico come in R3.1), `T = ceil(H / t)`.
+
+Residenza `whole` (immagine e uscita residenti):
+
+```
+A_out    = 3·S·(E + 2 + 2·E·V)           campioni, maschera, varianza e blocco fra canali dell'uscita (3 piani)
+enc      = A_out + HB_d                  codifica FITS (maggiorazione di R3.1)
+shared_w = P + A_out + enc + M
+per_task_w = 8·W·3·(1 + 2·V)             accumulatori f64 di una riga: campione, varianza e covarianze per piano
+W_min    = shared_w + per_task_w         (minimum_feasible_bytes con residenza whole, un worker)
+workers  = esplicito, oppure min(C, T, floor((B − shared_w) / per_task_w))
+peak     = shared_w + workers·per_task_w
+working_set = shared_w + min(C, T)·per_task_w
+```
+
+Residenza `blocks` (righe d'ingresso a blocchi con alone, uscita nello staging):
+
+```
+R_raw    = W·(b + 2·I + E·V)             byte grezzi per riga dei data unit letti
+R_band   = W·(E + 2 + E·V)               byte decodificati per riga (campioni, maschera, varianza)
+G        = 1 + I + V                     data unit letti
+in_band  = t·(R_raw + R_band)            banda di un blocco
+n_b      = min(T, 1 + 2·ceil(r / t))     blocchi letti da un task (regola generale)
+out_band = t·W·3·(E + 2 + 2·E·V)         banda d'uscita di un task, 3 piani
+per_task_b = n_b·in_band + out_band + per_task_w
+TPL      = 2^20 + 2880 + 2·(HB_d + 4·2880·ceil(24·W / 2880)) + 78·W
+shared_b = in_band + 32·T·G + TPL + M + D
+B_min    = shared_b + per_task_b         (minimum_feasible_bytes con residenza blocks)
+Z        = A_out                          staging dell'uscita (byte FITS di tutti i piani)
+workers  = esplicito, oppure min(C, T, floor((B − shared_b) / per_task_b))
+```
+
+`in_band` ospita le passate del `prepare` (P0 e controlli dei metadati); `32·T·G` sono i digest dei blocchi; `D` è il buffer con cui il `finalize` legge lo staging a pezzi di `D` byte per contare i bit della maschera e comporre il file (non legge più di `D` byte per volta, quindi non usa `in_band` né `out_band`). `TPL` maggiora la codifica del modello di header di una riga con tre piani e quattro data unit, per estensione di quella di R3.2: è un limite, non una misura, e D8 lo conferma leggendo `encode_fits` prima del codice. Il pool impone solo i `pool_buffer`; `TPL`, i digest e il report sono allocazioni contabilizzate nella prenotazione ma non imposte, come in R3.2.
+
+Staging e pubblicazione. Lo staging è indicizzato per data unit e piano: ogni task scrive i byte delle proprie righe nell'offset di ciascun piano, e il `finalize` li legge nell'ordine del FITS. `fits_stream_writer` (`fits_blocks.hpp`) ha oggi uno staging fisso di campioni, maschera e varianza di un solo piano e nessun HDU `CHANCOV`: la sua estensione (HDU `CHANCOV`, staging per data unit e piano, header di quattro HDU) è una modifica dichiarata di un confine condiviso con la calibrazione a blocchi, che porta l'unità D5 di M3.d con `codegraph impact fits_stream_writer` e il rilancio dei test che elenca; il caso di prova è l'uscita in streaming byte per byte uguale a `encode_fits` con `CHANCOV` (T-M3C-VAR-05, parte a blocchi). La pubblicazione in streaming resta quella di R3.2 («Calibrazione a blocchi», punto «Pubblicazione»).
+
+Scelta della residenza (nel preflight, entra nella ricetta del job): `whole` se `B ≥ W_min`, altrimenti `blocks`. `job_plan.spill` è presente se e solo se la residenza è `blocks`, quindi entra nel `recipe_digest`; la scelta non cambia durante l'esecuzione. Il piano riporta `frame_residency` e `master_residency` con lo stesso valore (il debayer non ha master).
+
+#### Stop
+
+Tutti prima di ogni prenotazione e di ogni lettura dei campioni, oltre a quelli di «Ingresso»:
+
+- `B < W_min` con `blocks` che richiede `scratch` non dichiarato: `budget`, `sched.job_exceeds_budget`, con `minimum_feasible_bytes` = `W_min` e `residenza_blocchi` = «scratch non dichiarato» nel contesto.
+- `Z` oltre `scratch.quota_bytes`: `budget`, `spill.quota_exceeded`.
+- `B < B_min` (anche in automatico): `budget`, `sched.job_exceeds_budget`, con `minimum_feasible_bytes` = `B_min`, `budget_bytes` e `residenza` = `blocks`.
+- Worker esplicito con `peak > B`: lo stesso stop.
+
+Ogni grandezza si calcola con prodotti e somme controllati; oltre 2^64 − 1 lo stop è lo stesso con `non rappresentabile` al posto del valore. Il budget si controlla due volte come in ADR-03.a (dopo il piano dagli header e sul buffer effettivamente letto).
+
+#### Tabella di riferimento
+
+Calcolata con uno script `python3 -S` e controllata a mano; ingressi del pianificatore dati come numeri. `W` = `H` = 1000, `S` = 10^6, `E` = 4, `b` = 4, `I` = 0, `V` = 1, `C` = 4, `HB_d` = 3 223 040, `M` = 1 048 576, `D` = 1 048 576, `P` = 18 000 000, `r` = 2 (valore di prova, non il raggio del metodo), `scratch` con quota 50 000 000 salvo dove indicato.
+
+- Whole: `A_out` = 3·10^6·(4 + 2 + 8) = 42 000 000; `enc` = 45 223 040; `shared_w` = 18 000 000 + 42 000 000 + 45 223 040 + 1 048 576 = 106 271 616; `per_task_w` = 8·1000·3·3 = 72 000; `W_min` = 106 343 616. Con `t` = 63 e `T` = 16: `working_set` = 106 271 616 + 4·72 000 = 106 559 616.
+- Blocks: `R_raw` = 8 000; `R_band` = 10 000; `G` = 2; `in_band` = 63·18 000 = 1 134 000; `n_b` = min(16, 1 + 2·ceil(2 / 63)) = 3; `out_band` = 63·1000·3·14 = 2 646 000; `per_task_b` = 3·1 134 000 + 2 646 000 + 72 000 = 6 120 000; `TPL` = 1 048 576 + 2 880 + 2·(3 223 040 + 4·2880·9) + 78 000 = 7 782 896; `shared_b` = 1 134 000 + 32·16·2 + 7 782 896 + 1 048 576 + 1 048 576 = 11 015 072; `B_min` = 17 135 072; `Z` = 42 000 000.
+- Blocks con `t` = 1 (`T` = 1000): `in_band` = 18 000; `n_b` = min(1000, 1 + 2·2) = 5; `out_band` = 42 000; `per_task_b` = 5·18 000 + 42 000 + 72 000 = 204 000; `shared_b` = 18 000 + 32·1000·2 + 7 782 896 + 1 048 576 + 1 048 576 = 9 962 048; `B_min` = 10 166 048.
+- Senza varianza (`V` = 0, `P` = 10 000 000 dato come numero): `A_out` = 3·10^6·6 = 18 000 000; `shared_w` = 50 271 616; `per_task_w` = 24 000; `W_min` = 50 295 616. Blocks: `R_raw` = 4 000; `R_band` = 6 000; `G` = 1; `in_band` = 630 000; `n_b` = 3; `out_band` = 1 134 000; `per_task_b` = 3·630 000 + 1 134 000 + 24 000 = 3 048 000; `shared_b` = 10 510 560; `B_min` = 13 558 560; `Z` = 18 000 000.
+
+| Caso | B | Variante | Atteso |
+|---|---|---|---|
+| da | 106 343 616 | — | `whole`, `t` 63, `T` 16, workers min(4, 16, floor(72 000 / 72 000) = 1) = 1, `peak` 106 343 616, sotto working set: sì |
+| db | 106 343 615 | — | `blocks`, `t` 63, workers min(4, 16, floor(95 328 543 / 6 120 000) = 15) = 4, `peak` 11 015 072 + 4·6 120 000 = 35 495 072 |
+| dc | 17 135 072 | — | `blocks`, workers 1, `peak` 17 135 072 |
+| dd | 17 135 071 | — | stop, `minimum_feasible_bytes` 17 135 072 |
+| de | 106 343 615 | senza `scratch` | stop, `minimum_feasible_bytes` 106 343 616, «scratch non dichiarato» |
+| df | 17 135 072 | quota 41 999 999 | stop `spill.quota_exceeded` |
+| dg | 17 135 072 | workers 2 espliciti | stop, `peak` 11 015 072 + 2·6 120 000 = 23 255 072 |
+| dh | 209 715 200 | — | `whole`, workers min(4, 16, floor(103 443 584 / 72 000) = 1436) = 4, `peak` = `working_set` = 106 559 616, sotto working set: no |
+| di | 17 135 072 | `tile_rows` 1 | `blocks`, `n_b` 5, `T` 1000, workers min(4, 1000, floor(7 173 024 / 204 000) = 35) = 4, `peak` 9 962 048 + 4·204 000 = 10 778 048 |
+| dj | 100 000 000 | `debayer_radius` 2, `frame_count` 1 | stop `invalid_input`, `resources.planner_input` |
+| dk | 100 000 000 | `debayer_radius` 2, `checkpoint` dichiarato | stop `invalid_input`, `resources.planner_input` |
+
+#### Test M3.d
+
+| ID | Clausola |
+|---|---|
+| T-M3D-MEM-01 | Pianificatore sui casi da-dk; `debayer_radius` = 0 lascia invariati i casi a-f (R3.1), g-o (R3.2), p-z (R2.r) e ba-bi (C-01.b-bpm, M3.c); `debayer_radius` > 0 con `bpm_sources` > 0, con un campo della residenza a blocchi della calibrazione, con `debayer_variance` = 2 e con `out_sample_bytes` = 16: `resources.planner_input`; job reale a residenza intera con budget `W_min` (termina) e `W_min` − 1 (passa a `blocks`, termina); a blocchi con budget `B_min` − 1 → stop prima di ogni prenotazione (picco del pool 0, nessun artefatto), `B_min` → termina con uscita bit-identica a quella con budget ampio; senza `scratch` e con quota `Z` − 1: stop; ingresso senza varianza (`V` = 0): `W_min` e `B_min` della riga «Senza varianza» |
+| T-M3BASE-11 (variante a blocchi del debayer) | Byte cambiato dopo P0 in una riga d'alone: `integrity`, `input.consumed_digest`; (a)-(e) di BASE §3.2 |

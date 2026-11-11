@@ -380,8 +380,8 @@ Alpha non è un campo di `image` in ADR-03.b. Se un formato di export lo richied
 - `image` ha `decoder_state`, `demosaic`, `variance_scope`, `coverage`; `equivalent_content` li confronta tutti, salvo l'origine di `decoder_state.source` (T-M3A-TYP-12).
 - Bit 9 definito; riservati 10–15.
 - Keyword interpretate in più: `ASTRTSTP`, `ASTRDPAT`, `ASTRDXOF`, `ASTRDYOF`, `ASTRDMTH`, `ASTRDVER`, `ASTRDKEP`, `ASTRDVAR`, `ASTRVSCP`. Tipo della card verificato senza coercizione; duplicati e `CONTINUE` come le altre (ADR-03.a).
-- HDU `COVERAGE` ammesso, oltre a `INVALID` e `VARIANCE`.
-- Limiti: `max_file_bytes` copre campioni, `INVALID`, `VARIANCE` e `COVERAGE` f64, cioè 26 byte per campione: `2^28 · 26 + 16 MiB = 6 672 MiB`. Gli altri limiti non cambiano. Il preflight aggiunge la coverage al picco se l'HDU esiste. T-M2A-05 si riesegue sul nuovo confine (T-M3A-TYP-11).
+- HDU `COVERAGE` ammesso, oltre a `INVALID` e `VARIANCE`; HDU `CHANCOV` (ADR-17.b §b.4) ammesso con `VARIANCE`.
+- Limiti: `max_file_bytes` copre campioni, `INVALID`, `VARIANCE` e `CHANCOV` (ADR-17.b §b.4) f64, cioè 26 byte per campione (8 + 2 + 8 + 8: `CHANCOV` ha tre piani per ogni terna di campioni di un `rgb`): `2^28 · 26 + 16 MiB = 6 672 MiB`. Gli altri limiti non cambiano. Il preflight aggiunge `CHANCOV` al picco se l'HDU esiste. T-M2A-05 si riesegue sul confine a 26 byte. L'HDU `COVERAGE` f64 aggiunge 8 byte per campione, cioè 34: `2^28 · 34 + 16 MiB = 8 720 MiB`; il limite a 34 byte, il picco con la coverage e T-M3A-TYP-11 sono dell'unità che implementa l'HDU `COVERAGE` (M3.g: G0a per il testo di questo punto, G10 per il codice).
 - `operator_output_invariants_hold` aggiunge: `variance_scope` presente se c'è `variance`, uguale a `marginal` se c'è anche `demosaic`; coverage finita in `[0, 1]`; coverage 0 implica `support_incomplete`; `demosaic` solo con `layout = rgb`.
 
 ### b.9 Errori aggiunti
@@ -497,22 +497,33 @@ Le altre capability elencate al §7.3 riga 699 hanno già un tipo: CFA è `plane
 
 ### b.14 Tabella delle operazioni e ADR-16.b §b.2
 
-Le righe di R1 restano. `calibrate` resta la riga della ricetta `.a` (ADR-16.a: quattro ingressi `raw`). La calibrazione `.b` usa tre righe nuove, assegnate a ogni ingresso dal suo ruolo e dal suo stato dichiarato secondo ADR-16.b §b.2:
+Le righe di R1 restano. `calibrate` resta la riga della ricetta `.a` (ADR-16.a: quattro ingressi `raw`). La calibrazione `.b` usa tre righe nuove, assegnate a ogni ingresso dal suo ruolo e dal suo stato dichiarato secondo ADR-16.b §b.2; il debayer (F-CAL-08, C-03) usa la quarta, `demosaic`:
 
 | Operazione | Ingressi (ADR-16.b §b.2) | Fase ammessa | Linearità ammessa |
 |---|---|---|---|
 | `calibrate_light` | light | `raw` | `linear` |
 | `calibrate_master_raw` | bias, `D`, `DF`, flat `raw` | `raw` | `linear` |
 | `calibrate_master_prepared` | `D'`, `DF'`, flat `corrected_unnormalized`, flat `calibrated` | `raw`, `calibrated` | `linear` |
+| `demosaic` | immagine `cfa` calibrata: uscita di un nodo di calibrazione del progetto, oppure FITS con fase `calibrated` dichiarata | `calibrated` | `linear` |
 
 Regole (T-M3A-TYP-18):
 
-- `prestacked` non è ammessa in nessuna delle tre righe.
+- `prestacked` non è ammessa in nessuna delle quattro righe.
 - Esito di `require_operation_allowed`: codici di R1, la fase prima della linearità (`op.phase_blocked`, `op.linearity_blocked`), con il ruolo dell'ingresso nel contesto.
 - Nell'analisi (G-CAL, ADR-16.b §b.1) un master fuori dalla sua riga è `excluded` con motivo `phase` o `linearity` (ADR-16.b §b.3), non uno stop. Un light fuori dalla sua riga ferma l'analisi con quei codici, perché senza light non esiste alcuna ricetta. Nel preflight del nodo valgono ADR-16.b §b.8 e §b.9.
 - Un master di stato `unknown`, `scaled` o incompleto non ha riga: è `excluded` per stato (ADR-16.b §b.2) prima del controllo di fase.
 - `master_create` resta come in R1. Se i master `bias_subtracted` di C-02.b hanno ingressi in un'altra fase, la riga la aggiunge C-02.b.
 - Le misure applicano `linear_ancestor_required`, poi `require_measure_ready` (§b.13). `derive_alpha` è parte dell'export, già sempre ammesso.
+
+Regole della riga `demosaic` (T-M3D-ADM-01; le altre condizioni di ingresso del debayer, cioè pattern, orientamento, limiti radiometrici, portata della varianza e coverage, sono nel campo 2 di C-03):
+
+- Esito di `require_operation_allowed` come per le altre righe: fase prima della linearità. `raw` e `prestacked`: `incompatible`, `op.phase_blocked`; linearità `nonlinear` o `unknown`: `incompatible`, `op.linearity_blocked`. Il passthrough non è del debayer: si sceglie a priori come ricetta 000 (`light.none` e `flat.none`, ADR-16.b §b.6) del nodo di calibrazione, che dà fase `calibrated`; un CFA `raw` non entra mai nel debayer.
+- Origine: l'uscita di un nodo di calibrazione del progetto, oppure un FITS la cui fase `calibrated` è dichiarata (`ASTRPHAS` o `fits_read_options::declared_phase`, «Fase di processo e linearità» di ADR-03.a). L'origine dell'ingresso va nella provenance del debayer.
+- Layout diverso da `cfa` (mono, `rgb`, `multi_plane`): stop con un codice di C-03, prima di ogni calcolo.
+- Ruolo: un master (immagine con descrittore di master, o con `IMAGETYP` di un ruolo di calibrazione) non è ingresso del debayer: stop con un codice di C-03.
+- Fase assente (FITS senza `ASTRPHAS` e senza dichiarazione): stop `metadata_missing`, come la calibrazione (`calib.metadata.phase`), prima di ogni calcolo.
+- Nero non sottratto (`calib.offset.known_not_removed`) o di stato ignoto (`calib.offset.unknown`, il caso di un light FITS con `light.none`): ammessi; il codice si propaga con `merge_measure` (§b.13) e il comportamento del kernel sugli offset per posizione del periodo CFA lo prova T-M3D-KER-01.
+- La fase dell'uscita del debayer è `calibrated`, copiata dall'ingresso: ADR-03 non ha una fase «debayerizzata», e `demosaic` presente la distingue. T-M3A-TYP-18 resta sulle tre righe della calibrazione; la riga `demosaic` la prova T-M3D-ADM-01.
 
 ### b.15 Modifiche a §b.1–b.11 e ad ADR-03.a
 
