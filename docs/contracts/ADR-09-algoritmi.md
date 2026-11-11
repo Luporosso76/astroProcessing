@@ -59,7 +59,7 @@ Regola. Ogni soglia di un campo 9 appartiene a una delle classi seguenti e si fi
 
 **E, oracle esatto.** Il valore atteso si calcola esattamente dagli ingressi della fixture: l'oracle riesegue la sequenza di operazioni fissata dal contratto. Tolleranza:
 
-1. 0, dove l'oracle verifica che ogni operazione è esatta;
+1. 0, dove l'oracle verifica che ogni operazione è esatta, oppure dove ogni operazione, nell'ordine fissato dal contratto, è fra quelle che IEEE 754 arrotonda correttamente (`+`, `−`, `×`, `÷`, `sqrt`, conversioni fra formati) e l'oracle riproduce in aritmetica razionale l'arrotondamento al più vicino pari di ciascuna nel tipo in cui si esegue (f32 o f64), nell'ambiente FP imposto da ADR-07: `-fno-fast-math -ffp-contract=off` in `CMakeLists.txt`, nessuna FMA né istruzione approssimata (T-M2R5-05), MXCSR al più vicino senza FTZ né DAZ, altrimenti stop `numeric`, `cpu.fp_mode` (T-M2R5-07). In entrambi i casi il risultato è funzione dei soli operandi;
 2. altrimenti la regola I di ADR-17.b §b.10, estesa dalle varianze a ogni grandezza: intervalli su razionali e fattore `[1 − u, 1 + u]` per ogni operazione con arrotondamento corretto IEEE 754 (`+`, `−`, `×`, `÷`, `sqrt`, `fma`, con estremi razionali che racchiudono il risultato esatto). Per le statistiche d'ordine si prendono gli estremi come in ADR-17.b. Si aggiunge mezzo ulp del tipo d'uscita se è f32;
 3. in alternativa al punto 2, un bound analitico derivato nel contratto con la sua fonte e dimostrato contenere l'errore, per esempio `γ_m` di Higham (ADR-16.b §b.12) o il bound di una FFT o di un risolutore.
 
