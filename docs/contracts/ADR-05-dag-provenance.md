@@ -55,7 +55,7 @@ L'errore ferma solo i nodi che dipendono da quell'input; i rami indipendenti pro
 | `inputs` | vettore ordinato di (`input_name`, `node_key` o `content_digest`) | L'ordine è parte dell'identità. |
 | `precision` | `sample_type` di calcolo | ADR-03. |
 | `backend` | `std::string` | Backend fissato nel preflight, es. `cpu_scalar`. |
-| `seed` | `std::optional<uint64_t>` | `nullopt` se il risultato non dipende da rumore simulato. |
+| `seed` | `std::optional<uint64_t>` | `nullopt` se il risultato non dipende da un generatore pseudo-casuale. |
 
 `node_key` = SHA-256 di `"astro.node.v1\n"` concatenato al JCS dell'oggetto con tutti i campi sopra. Un input file entra come `"input:<sha256>:<size>"`. I metadati rilevanti entrano attraverso il digest del file o i parametri dichiarati; la maschera viaggia con l'immagine del nodo padre.
 

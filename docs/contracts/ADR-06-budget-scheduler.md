@@ -679,7 +679,7 @@ Campo nuovo di `planner_input` che seleziona il modello delle stelle: `stars_can
 
 Stop `invalid_input`, `resources.planner_input` (il job non usa i campi seguenti, e un campo ignorato sarebbe una scelta nascosta):
 
-- `frame_count` > 0, `bpm_sources` > 0 o `debayer_radius` > 0: i quattro campi selettori si escludono a vicenda, e lo stop è lo stesso da qualunque dei quattro lo si guardi;
+- `frame_count` > 0, `bpm_sources` > 0 o `debayer_radius` > 0: i campi selettori (quattro, cinque con `registration_k` di M3.f) si escludono a vicenda, e lo stop è lo stesso da qualunque lo si guardi;
 - `checkpoint` dichiarato (il job non ha checkpoint né resume);
 - un campo della residenza a blocchi diverso dal valore iniziale (`block_raw_bytes_per_row`, `block_band_bytes_per_row`, `block_regions` non nulli, `normalization_channels` ≠ 1);
 - `master_row_channels` ≠ 0 o `master_raw_frames` vero; `debayer_variance` o `debayer_invalid_hdu` ≠ 0;
@@ -770,3 +770,100 @@ Calcolata con uno script `python3 -S` (aritmetica intera) e controllata a mano p
 | ID | Clausola |
 |---|---|
 | T-M3E-MEM-01 | Pianificatore sui casi ea-es; `stars_candidates` = 0 lascia invariati i casi a-f (R3.1), g-o (R3.2), p-z (R2.r), ba-bi (C-01.b-bpm, M3.c) e da-dk (M3.d); i quattro campi selettori a coppie: stop `resources.planner_input` da ciascun lato; job reale con budget = `S_min` − 1 → stop prima di ogni prenotazione e prima della lettura dei campioni e del report (picco del pool 0, nessun artefatto), = `S_min` → termina con uscita bit-identica a quella con budget ampio, 1, 2 e 4 worker; tetto `N_c` superato → `limit_exceeded`, `stars.max_candidates`, nessun artefatto; piano nella provenance |
+
+## Estensione M3.f: piano del job della registrazione
+
+Perimetro dichiarato prima del codice (unità F0a di M3.f; F0b lo conferma o lo emenda se C-05 cambia un parametro del modello). Copre F-RES-03 per il job che esegue C-05 su due liste di stelle (F-REG-02; unità F7): residenza intera, minimo fattibile e stop prima di ogni prenotazione. Non copre: residenza a blocchi (il job non legge pixel); checkpoint e resume (il lavoro è per coppia di frame, breve, e si ricalcola: un checkpoint richiesto è uno stop, sotto «Ingresso»); il kernel AVX2 dedicato (codice scalare comune ai due percorsi, L12 di `docs/decisions/M3f-lacune.md`); il trasferimento di maschere, coverage e WCS (M3.g). Il job ha un solo task: `worker_count` e `tile_rows` della configurazione non si applicano (come `run_single_task` in `src/core/import_job.cpp`: un solo task non si divide fra worker), il piano riporta `workers` = 1 e non si ferma su quelle impostazioni.
+
+### Ingresso
+
+Due ruoli, aperti con la dichiarazione del loro formato (BASE §2.5):
+
+- `reference` e `frame`: un file `json` ciascuno, la lista di stelle `astro.stars.v1` del riferimento e del frame (formato dichiarato dall'unità E4j di M3.e). Nessun piano degli header: la sola grandezza nota prima della lettura è la dimensione da `fstat`, `R_a` per il riferimento e `R_b` per il frame.
+
+Uscita: nessun HDU FITS e nessuna immagine. Gli artefatti sono documenti JSON canonici e testo (`astro.registration.v1`, report JSON e testuale), tenuti ciascuno in un solo buffer di byte fino a `write_files`. Nessun artefatto ha il tipo `image`: OB-20 e OB-21 non si applicano, e «nessun artefatto su errore» lo verifica T-M3BASE-14 dalla voce del registro (punto 72 a di `docs/decisions/M3-interfacce.md`). La voce ha una sola variante, con `checkpoint` e `scratch` falsi (`job_type_variant`).
+
+Campo nuovo di `planner_input` che seleziona il modello della registrazione: `registration_k` (nome indicativo) = `K` ≥ 3, numero delle stelle più brillanti selezionate per lista, parametro di ricetta obbligatorio senza default; 0 lascia invariati i modelli esistenti. Con `registration_k` > 0 il pianificatore usa il modello qui sotto, con questi ingressi, tutti nomi indicativi: `registration_pairs_max` = `M_max` ≥ 1, tetto delle coppie di triangoli, parametro obbligatorio (oltre il tetto F3 si ferma con `reg.candidates_over_cap`, mai un troncamento); `registration_model_params` = `p` ∈ {2, 4, 6}, parametri del modello più grande della sottolista dichiarata (traslazione 2, similitudine 4, affine 6); `registration_list_bytes_ref` = `R_a` ≥ 1 e `registration_list_bytes_frame` = `R_b` ≥ 1, dimensioni dei due file da `fstat`; `out_sample_bytes` (4 o 8) validato come nel job delle stelle e fuori dalle formule, perché `check_planner_input` richiede `out_sample_bytes` > 0 per ogni modello.
+
+Stop `invalid_input`, `resources.planner_input` (il job non usa i campi seguenti, e un campo ignorato sarebbe una scelta nascosta):
+
+- `frame_count` > 0, `bpm_sources` > 0, `debayer_radius` > 0 o `stars_candidates` > 0: i selettori (cinque, con `registration_k`) si escludono a vicenda e lo stop è lo stesso da qualunque lo si guardi;
+- `checkpoint` dichiarato (il job non ha checkpoint né resume);
+- un campo della residenza a blocchi diverso dal valore iniziale (`block_raw_bytes_per_row`, `block_band_bytes_per_row`, `block_regions` non nulli, `normalization_channels` ≠ 1);
+- `master_row_channels` ≠ 0 o `master_raw_frames` vero; `debayer_variance` o `debayer_invalid_hdu` ≠ 0; `header_bound_bytes` ≠ 0;
+- `registration_k` uguale a 1 o 2 (con `registration_k` > 0 il minimo è 3, un triangolo); `registration_pairs_max`, `registration_list_bytes_ref` o `registration_list_bytes_frame` uguali a 0; `registration_model_params` fuori da {2, 4, 6}; `out_sample_bytes` diverso da 4 e 8;
+- un campo `registration_*` diverso da 0 con `registration_k` = 0.
+
+### Modello
+
+Simboli: `K`, `M_max`, `p`, `R_a`, `R_b` come sopra; `M` = margine come in R3.1. Costanti del modello, limiti e non misure: `Q_min = 16` (byte minimi di una stella nel documento canonico: `N_a = ⌊R_a / Q_min⌋` e `N_b = ⌊R_b / Q_min⌋` maggiorano il numero di stelle di ogni lista), `Q_s = 80` (stella di registrazione in memoria), `Q_k = 96` (stella selezionata: coordinate, covarianza, flusso, identificativo, flag), `Q_t = 96` (triangolo: indici dei vertici, invarianti, segno, tolleranze e indice di ricerca), `Q_p = 16` (coppia di triangoli: due indici e la permutazione dei vertici), `H_n = 3` (ipotesi tenute: migliore, migliore distinta, corrente), `Q_m = 8` (corrispondenza: due indici u32), `Q_o = 512` (byte di JSON canonico di report per corrispondenza), `O_0 = 2^20` (documenti fissi). Ogni costante è un tetto dichiarato, mai una misura, e ha un'unità che la conferma leggendo il proprio codice prima di scriverlo e un test che la verifica. Criterio per buffer: ogni buffer contabilizzato ha nel codice un controllo della propria dimensione contro la costante del piano (invariante con `ASTRO_ASSERT`, o stop tipizzato dove il contratto lo chiede, come `reg.candidates_over_cap` per `PAIR`), e T-M3F-MEM-01 usa una fixture che satura `N` (liste con `N = R/Q_min` stelle) e `M` (`M_max` coppie), così `STARS` e `PAIR` raggiungono i massimi dichiarati; il picco misurato ≤ piano sui casi `fa` e `fc` è solo un controllo sul totale; un valore che non basta si emenda qui, non si aggira. F6: `Q_min` (legato ai byte minimi di una stella valida dello schema `astro.stars.v1` di E4j), `Q_s`, `Q_o`, `O_0`; F3: `Q_k`, `Q_t`, `Q_p`; F4: `H_n`, `Q_m` e l'assegnazione uno a uno del consenso, che lavora dentro `HYP` e `SETS` senza memoria aggiuntiva (se non basta F4 emenda qui con un termine proprio); F5: `FIT` e il suo coefficiente 10; F7: quali piani sono `pool_buffer` (il pool impone solo quelli; gli altri sono allocazioni contabilizzate nella prenotazione e non imposte, come `TPL` in R3.2).
+
+```
+C3       = K·(K − 1)·(K − 2) / 6                        triangoli di una lista (K stelle selezionate)
+R_in     = 160·(R_a + R_b)                              i due file (R) + albero json (104 byte per nodo più 32 per la chiave, al più R nodi,
+                                                        con la crescita dei vettori di `parse_json`, fino a 3× in riallocazione) + forma canonica (3·R)
+STARS    = Q_s·(N_a + N_b)                              liste lette e convertite nei tipi di registrazione
+SEL      = 2·K·Q_k                                      stelle selezionate, ordine canonico
+TRI      = 2·C3·Q_t                                     tabelle dei triangoli delle due liste
+PAIR     = M_max·Q_p                                    lista completa delle coppie di triangoli entro tolleranza
+HYP      = H_n·(8·(p + p²) + Q_m·K)                     parametri, covarianza e insieme di consenso di ciascuna ipotesi
+SETS     = 2·K·Q_m                                      i due insiemi di inlier del ciclo di riselezione
+FIT      = 8·K·(4·p + 10)                               matrice 2K × p, sua copia di lavoro del QR, vettori dei residui e pesi 2×2
+OUT      = K·Q_o + O_0                                  byte dei documenti di uscita
+shared_s = R_in + STARS + SEL + TRI + PAIR + HYP + SETS + FIT + OUT + M
+S_min    = shared_s                                     (minimum_feasible_bytes, un solo worker)
+workers  = 1
+peak     = shared_s
+working_set = shared_s
+```
+
+Conteggio dei buffer: ingresso, i due file e i loro alberi (`R_in`); le stelle convertite (`STARS`) e le `K` selezionate per lista (`SEL`) sono tenute per tutto il job; `TRI` e `PAIR` sono costruiti da F3 e restano vivi fino al termine della stima robusta; `HYP`, `SETS` e `FIT` sono i buffer di F4 e F5, riusati a ogni iterazione e a ogni passo del ciclo di riselezione, mai riallocati con una dimensione maggiore; `OUT` sono i documenti. Nessuna matrice densa oltre `FIT`: la covarianza dei parametri è `p × p`.
+
+Scelta della residenza: sempre `whole`. `job_plan.spill` è assente; il piano riporta `frame_residency` = `master_residency` = `whole`. Un `scratch` presente nella configurazione non è usato.
+
+Limiti dichiarati: le coppie oltre `M_max` non entrano nel piano, perché fermano il job con `reg.candidates_over_cap` prima di allocare `PAIR` oltre il tetto; lo stop del tetto è di dominio (C-05), non di budget. Un documento di uscita oltre `Q_o`, `O_0` o oltre `json_limits::max_file_bytes` (BASE §2.5, emendamento J; 2^30 byte, punto 73 b) è uno stop del job in `finalize`, prima di `write_files`, con `limit_exceeded` `reg.output_bytes` (T-M3F-OUT-01). I buffer allineati a 64 byte sprecano al più 63 byte ciascuno, assorbiti da `M`. Il caso del riferimento stesso (`self_reference`, identità senza matching) usa lo stesso piano, per semplicità e prudenza: il minimo fattibile è unico.
+
+Equivalenza: l'uscita è bit-identica per ogni `worker_count` configurato, per riapertura e per permutazione dell'ordine delle stelle in ingresso (T-M3F-DET-01).
+
+### Stop
+
+Tutti prima di ogni prenotazione e di ogni lettura delle liste, oltre a quelli di «Ingresso»:
+
+- `B < S_min`: `budget`, `sched.job_exceeds_budget`, con `minimum_feasible_bytes` = `S_min`, `budget_bytes` e `residenza` = `whole`, e `residenza_blocchi` = «non prevista» nel contesto.
+
+Ogni grandezza si calcola con prodotti e somme controllati; oltre 2^64 − 1 lo stop è lo stesso con `non rappresentabile` al posto del valore. Il budget si controlla due volte come in ADR-03.a (dopo il piano dalle dimensioni di `fstat` e sui buffer effettivamente letti). Ordine nel preflight: prima i controlli di dominio di C-05 che si leggono dai parametri (seed, modelli, parità, intervallo di scala, `cross_filter`, riferimento, `simd`); poi questo piano, con `R_a` ed `R_b` da `fstat`, e la prenotazione; poi la lettura verificata delle due liste e il controllo di compatibilità (geometria, filtro, versione); nessuna lettura precede il piano.
+
+### Tabella di riferimento
+
+Calcolata con `python3 -S tools/m3f_conti.py` (aritmetica intera; lo script controlla che ogni termine e ogni `S_min` scritti qui coincidano con il calcolato, e che la somma dei termini scritti per `fa` dia `S_min`) e controllata a mano per `shared_s`; ingressi del pianificatore dati come numeri. Caso base: `K` = 100, `M_max` = 2^20 = 1 048 576, `p` = 6, `R_a` = `R_b` = 2^18 = 262 144, `M` = 1 048 576. `N_a` = `N_b` = 16 384; `C3` = 161 700; `R_in` = 83 886 080; `STARS` = 2 621 440; `SEL` = 19 200; `TRI` = 31 046 400; `PAIR` = 16 777 216; `HYP` = 3·(8·42 + 800) = 3408; `SETS` = 1600; `FIT` = 27 200; `OUT` = 51 200 + 1 048 576 = 1 099 776; `shared_s` = `S_min` = 136 530 896.
+
+- `K` = 200: `C3` = 1 313 400, `TRI` = 252 172 800, `SEL` = 38 400, `HYP` = 5808, `SETS` = 3200, `FIT` = 54 400, `OUT` = 1 150 976; `S_min` = 357 758 896.
+- `p` = 2 (traslazione), `K` = 100: `HYP` = 2544, `FIT` = 14 400; `S_min` = 136 517 232.
+- `K` = 30, `M_max` = 2^16, `p` = 4, `R_a` = `R_b` = 2^16: `R_in` = 20 971 520; `STARS` = 655 360; `C3` = 4060; `TRI` = 779 520; `PAIR` = 1 048 576; `S_min` = 25 581 168.
+
+| Caso | B | Variante | Atteso |
+|---|---|---|---|
+| fa | 136 530 896 | — | `whole`, workers 1, `peak` 136 530 896 = working set |
+| fb | 136 530 895 | — | stop, `minimum_feasible_bytes` 136 530 896 |
+| fc | 357 758 896 | `K` = 200 | `whole`, workers 1, `peak` 357 758 896 |
+| fd | 357 758 895 | `K` = 200 | stop, `minimum_feasible_bytes` 357 758 896 |
+| fe | 136 517 232 | `p` = 2 | `whole`, workers 1, `peak` 136 517 232 |
+| ff | 136 517 231 | `p` = 2 | stop, `minimum_feasible_bytes` 136 517 232 |
+| fg | 25 581 168 | `K` = 30, `M_max` = 2^16, `p` = 4, liste da 2^16 | `whole`, workers 1, `peak` 25 581 168 |
+| fh | 25 581 167 | come fg | stop, `minimum_feasible_bytes` 25 581 168 |
+| fi | 209 715 200 | `worker_count` configurato 4 | come `fa` con budget ampio: `whole`, workers 1, `peak` 136 530 896, nessuno stop |
+| fj | 209 715 200 | `registration_k` = 2 | stop `invalid_input`, `resources.planner_input` |
+| fk | 209 715 200 | `registration_model_params` = 3 | stop `invalid_input`, `resources.planner_input` |
+| fl | 209 715 200 | `registration_pairs_max` = 0 | stop `invalid_input`, `resources.planner_input` |
+| fm | 209 715 200 | `frame_count` 1 | stop `invalid_input`, `resources.planner_input` |
+| fn | 209 715 200 | `stars_candidates` 1 | stop `invalid_input`, `resources.planner_input` |
+| fo | 209 715 200 | `checkpoint` dichiarato | stop `invalid_input`, `resources.planner_input` |
+| fp | 209 715 200 | `header_bound_bytes` 1 | stop `invalid_input`, `resources.planner_input` |
+| fq | 209 715 200 | `out_sample_bytes` 16 | stop `invalid_input`, `resources.planner_input` |
+| fr | 209 715 200 | `registration_k` = 0 e `registration_pairs_max` = 1 | stop `invalid_input`, `resources.planner_input` |
+
+#### Test M3.f
+
+| ID | Clausola |
+|---|---|
+| T-M3F-MEM-01 | Pianificatore sui casi fa-fr; `registration_k` = 0 lascia invariati i casi a-f (R3.1), g-o (R3.2), p-z (R2.r), ba-bi (C-01.b-bpm, M3.c), da-dk (M3.d) ed ea-es (M3.e); i selettori a coppie: stop `resources.planner_input` da ciascun lato; job reale con budget = `S_min` − 1 → stop prima di ogni prenotazione e prima della lettura delle liste (picco del pool 0, nessun artefatto), = `S_min` → termina con uscita bit-identica a quella con budget ampio e con `worker_count` configurato 1, 2 e 4 (piano identico); verifica per buffer con la fixture che satura `N` e `M` (criterio e unità nominate sopra); picco misurato ≤ piano sui casi `fa` e `fc` come controllo sul totale; piano nella provenance |
