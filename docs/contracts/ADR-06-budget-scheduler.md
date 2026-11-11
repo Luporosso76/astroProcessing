@@ -689,7 +689,7 @@ Stop `invalid_input`, `resources.planner_input` (il job non usa i campi seguenti
 
 ### Modello
 
-Simboli: `cfa` = `stars_cfa`; `W`, `H`, `S = W·H`; `S_q = ceil(W/2)·ceil(H/2)` (superpixel 2×2 per `stars_cfa` = 1); `S_d = S` se `stars_cfa` = 0, altrimenti `S_q` (pixel della griglia di detection); `N_c`, `m`, `c`, `r_k`, `R`, `P` come sopra; `C`, `B`, `M` come in R3.1; `t` = `tile_rows` (automatico come in R3.1), `T_b = ceil(H / t)`. Costanti del modello, limiti e non misure: `Q_c = 64` (record di un candidato), `Q_b = 64` (record di una cella del fondo), `Q_o = 2048` (byte di JSON canonico per stella), `O_0 = 2^20` (documenti fissi e albero `json` di una stella), `p_max = 8` (parametri del fit: centro, flusso, fondo locale, due scale, angolo, `β`; L16 di `docs/decisions/M3e-lacune.md`), `F_t = 2^14` (matrici `p×p`, parametri e covarianze di un task), `Q_f = 2048` (risultati di una stella fra fit e serializzazione: parametri `p_max` double, covarianza 36 double, metriche con incertezze, flag, più il contributo della stella alla riduzione di G-PSF, `p_max² + p_max` double). Il modello vale per M1 di L4 (una mappa del fondo su `W×H`, una detection); M2 o un fondo per canale CFA lo emendano, in E0b. Ogni costante la conferma l'unità che la usa leggendo il proprio codice prima di scriverlo (E6: `Q_c`, filtrati ed etichette; E5: `Q_b` e il termine `G_n`, con il vincolo sotto; E7a, E7b, E8, E9: `Q_f`; E7a: `p_max`, `F_t`; E9: `Q_o`, `O_0`); un valore che non basta si emenda qui, non si aggira.
+Simboli: `cfa` = `stars_cfa`; `W`, `H`, `S = W·H`; `S_q = ceil(W/2)·ceil(H/2)` (superpixel 2×2 per `stars_cfa` = 1); `S_d = S` se `stars_cfa` = 0, altrimenti `S_q` (pixel della griglia di detection); `N_c`, `m`, `c`, `r_k`, `R`, `P` come sopra; `C`, `B`, `M` come in R3.1; `t` = `tile_rows` (automatico come in R3.1), `T_b = ceil(H / t)`. Costanti del modello, limiti e non misure: `Q_c = 64` (record di un candidato), `Q_b = 64` (record di una cella del fondo), `Q_o = 2048` (byte di JSON canonico per stella), `O_0 = 2^20` (documenti fissi e albero `json` di una stella), `p_max = 8` (parametri del fit: centro, flusso, fondo locale, due scale, angolo, `β`; L16 di `docs/decisions/M3e-lacune.md`), `F_t = 2^14` (matrici `p×p`, parametri e covarianze di un task), `Q_f = 2048` (risultati di una stella fra fit e serializzazione: parametri `p_max` double, covarianza 36 double, metriche con incertezze, flag, più il contributo della stella alla riduzione di G-PSF, `p_max² + p_max` double), `Q_m = 256` (record JSON canonico di un nodo della mappa di G-PSF: posizione, valore, `n_j`, `σ_b,j`, `E_j`, varianza; C-04 §7.1). Il record di cella `Q_b` della mappa di G-PSF porta anche il vettore `R_j` del bound sistematico (C-04 §6.7, 4 double). Il modello vale per M2 di L4, scelto da C-04 (§4.5): due passi di fondo e detection che si susseguono sugli stessi piani (la mappa del passo 2 sovrascrive quella del passo 1, la seconda detection riusa `A_d`, la maschera delle sorgenti del passo 1 sta nel piano di `S` byte di `G_n`), quindi nessun termine in più; con CFA due mappe del fondo, sulla griglia superpixel e sul sottoreticolo del canale del fit (C-04 §6.9), nel termine `BKG`. Ogni costante la conferma l'unità che la usa leggendo il proprio codice prima di scriverlo (E6: `Q_c`, filtrati ed etichette; E5: `Q_b` e il termine `G_n`, con il vincolo sotto; E7a, E7b, E8, E9: `Q_f`; E7a: `p_max`, `F_t`; E9: `Q_o`, `O_0`); un valore che non basta si emenda qui, non si aggira.
 
 ```
 A_d      = S_d·(8 + 8 + 4) + 4·ceil(S_d / 2) + 18·S_q·cfa
@@ -699,17 +699,28 @@ CAND     = N_c·Q_c                                      record dei candidati
 RES      = N_c·Q_f                                      risultati per stella, dimensionati sul tetto N_c
 G_n      = 9·S                                          G-NOISE-L: residui centrati per cella (f64, 8·S) per la MAD globale
                                                         sull'unione delle celle, più la maschera dilatata (1 byte per pixel)
-BKG      = Q_b·ceil(W/c)·ceil(H/c)                      mappa del fondo a griglia (L4); il fondo per pixel si interpola
+BKG      = Q_b·(ceil(W_d/c)·ceil(H_d/c) + cfa·ceil(ceil(W/2)/c)·ceil(ceil(H/2)/c))
+           mappe del fondo a griglia (L4); `W_d × H_d` griglia di detection (`W × H`, o `ceil(W/2) × ceil(H/2)`
+           con CFA); il secondo termine è la mappa del canale del fit; il fondo per pixel si interpola
 KT       = 16·(2·r_k + 1)²                              tabelle del kernel e del suo quadrato
 R_in     = 160·R                                        file del report (R) + albero json (104 byte per nodo più 32
                                                         per la chiave, al più R nodi, con la crescita dei vettori di
                                                         `parse_json`, fino a 3× in riallocazione) + forma canonica (3·R)
-OUT      = N_c·Q_o + O_0                                byte dei documenti di uscita
+MSK      = 4·ceil(ceil(S_d/8)/3) + Q_m·ceil(W_d/c)·ceil(H_d/c)
+           mappa del fondo di G-PSF pubblicata in `astro.psf.v1` (C-04 §7.1): maschera di esclusione del passo 2
+           sulla griglia di detection a un bit per pixel in base64, più un record JSON di `Q_m` byte per nodo
+           (i nodi della mappa di G-PSF, celle `c_psf ≥ c`, non superano quelli della griglia di lato `c`)
+OUT      = N_c·Q_o + O_0 + MSK                          byte dei documenti di uscita
 shared_s = P + R_in + A_d + CAND + RES + BKG + G_n + KT + OUT + M
 T_flt    = 16·W                                         accumulatori di riga del filtro (valore e varianza)
-T_bkg    = 16·c²                                        copia dei campioni di una cella e copia di lavoro per mediana e MAD
+m_p      = 3m − 2                                       lato massimo dello stampo di G-PSF, `2⌈3·F_max⌉ + 1` con
+                                                        `F_max = (m − 1)/2` (C-04 §6.7; su CFA in pixel del canale)
+T_bkg    = 16·max(c, 2·m_p)²                            copia dei campioni di una cella e copia di lavoro per mediana e MAD;
+                                                        celle di lato `c`, e `c_psf = max(c, 2·m_psf) ≤ max(c, 2·m_p)` per la
+                                                        mappa di G-PSF, che sovrascrive la mappa del passo 2
 T_fit    = 8·m²·(5 + 2·p_max)                           stampo: campioni, varianza, pesi, modello, residui, jacobiano e sua copia di lavoro
-per_task_s = max(T_flt, T_bkg, T_fit) + F_t             le fasi dei task si susseguono, non si sovrappongono
+T_psf    = 8·m_p²·(5 + 2·p_max)                         stampo di una stella nel fit congiunto di G-PSF (stessi piani di T_fit)
+per_task_s = max(T_flt, T_bkg, T_fit, T_psf) + F_t      le fasi dei task si susseguono, non si sovrappongono
 T_s      = max(T_b, ceil(W/c)·ceil(H/c), N_c)           limite superiore dei task di una fase
 S_min    = shared_s + per_task_s                        (minimum_feasible_bytes, un worker)
 workers  = esplicito, oppure min(C, T_s, floor((B − shared_s) / per_task_s))
@@ -736,25 +747,25 @@ Ogni grandezza si calcola con prodotti e somme controllati; oltre 2^64 − 1 lo 
 
 ### Tabella di riferimento
 
-Calcolata con uno script `python3 -S` (aritmetica intera) e controllata a mano per `shared_s`; ingressi del pianificatore dati come numeri. `W` = `H` = 1000, `S` = 10^6, `S_q` = 250 000, `E` = 4, `C` = 4, `M` = 1 048 576, `N_c` = 10 000, `m` = 15, `c` = 64, `r_k` = 4, `R` = 4096. `P` = `fits_plan.peak_bytes` di un file `.b` con tre data unit e header di 2880 byte ciascuno: file = 3·2880 + 4 000 320 + 2 001 600 + 4 000 320 = 10 010 880 (ogni data unit arrotondato a 2880 byte), più `S·(4 + 2 + 4)` = 10 000 000, cioè `P` = 20 010 880.
+Calcolata con uno script `python3 -S` (aritmetica intera; casi ea, ec, ed, ef, eh, ei ricalcolati da `python3 -S tools/c04_numerics.py memory`) e controllata a mano per `shared_s`; ingressi del pianificatore dati come numeri. `W` = `H` = 1000, `S` = 10^6, `S_q` = 250 000, `E` = 4, `C` = 4, `M` = 1 048 576, `N_c` = 10 000, `m` = 15, `c` = 64, `r_k` = 4, `R` = 4096. `P` = `fits_plan.peak_bytes` di un file `.b` con tre data unit e header di 2880 byte ciascuno: file = 3·2880 + 4 000 320 + 2 001 600 + 4 000 320 = 10 010 880 (ogni data unit arrotondato a 2880 byte), più `S·(4 + 2 + 4)` = 10 000 000, cioè `P` = 20 010 880.
 
-- Mono (`stars_cfa` = 0): `A_d` = 10^6·20 + 4·500 000 = 22 000 000; `CAND` = 640 000; `RES` = 10 000·2048 = 20 480 000; `G_n` = 9 000 000; `BKG` = 64·16·16 = 16 384; `KT` = 16·81 = 1296; `R_in` = 160·4096 = 655 360; `OUT` = 10 000·2048 + 1 048 576 = 21 528 576; `shared_s` = 20 010 880 + 655 360 + 22 000 000 + 640 000 + 20 480 000 + 16 384 + 9 000 000 + 1296 + 21 528 576 + 1 048 576 = 95 381 072; `T_flt` = 16 000, `T_bkg` = 16·4096 = 65 536, `T_fit` = 8·225·21 = 37 800; `per_task_s` = 65 536 + 16 384 = 81 920; con `t` = min(64, max(1, ceil(1000/16))) = 63: `T_b` = 16, celle 256, `T_s` = max(16, 256, 10 000) = 10 000; `S_min` = 95 462 992.
-- CFA (`stars_cfa` = 1): `A_d` = 250 000·20 + 4·125 000 + 18·250 000 = 10 000 000; `shared_s` = 83 381 072; `per_task_s` = 81 920; `S_min` = 83 462 992 (`G_n` resta 9·`S` sui pixel nativi).
-- `c` = 16: `BKG` = 64·63·63 = 254 016, `T_bkg` = 4096, `T_fit` domina: `per_task_s` = 37 800 + 16 384 = 54 184; `shared_s` = 95 618 704 (cella 16: ceil(1000/16) = 63).
-- `c` = 16, `m` = 3: `T_fit` = 8·9·21 = 1512, `T_flt` domina: `per_task_s` = 16 000 + 16 384 = 32 384.
+- Mono (`stars_cfa` = 0): `A_d` = 10^6·20 + 4·500 000 = 22 000 000; `CAND` = 640 000; `RES` = 10 000·2048 = 20 480 000; `G_n` = 9 000 000; `BKG` = 64·16·16 = 16 384; `KT` = 16·81 = 1296; `R_in` = 160·4096 = 655 360; `MSK` = 4·ceil(125 000/3) + 256·256 = 166 668 + 65 536 = 232 204; `OUT` = 10 000·2048 + 1 048 576 + 232 204 = 21 760 780; `shared_s` = 20 010 880 + 655 360 + 22 000 000 + 640 000 + 20 480 000 + 16 384 + 9 000 000 + 1296 + 21 760 780 + 1 048 576 = 95 613 276; `m_p` = 43, `T_flt` = 16 000, `T_bkg` = 16·86² = 118 336, `T_fit` = 8·225·21 = 37 800, `T_psf` = 8·1849·21 = 310 632; `per_task_s` = 310 632 + 16 384 = 327 016; con `t` = min(64, max(1, ceil(1000/16))) = 63: `T_b` = 16, celle 256, `T_s` = max(16, 256, 10 000) = 10 000; `S_min` = 95 940 292.
+- CFA (`stars_cfa` = 1): `A_d` = 250 000·20 + 4·125 000 + 18·250 000 = 10 000 000; `BKG` = 64·(8·8 + 8·8) = 8192; `MSK` = 4·ceil(31 250/3) + 256·64 = 41 668 + 16 384 = 58 052; `shared_s` = 83 430 932; `per_task_s` = 327 016; `S_min` = 83 757 948 (`G_n` resta 9·`S`, limite superiore: G-NOISE-L lavora sui superpixel).
+- `c` = 16: `BKG` = 64·63·63 = 254 016, `MSK` = 166 668 + 256·3969 = 1 182 732, `T_bkg` = 16·max(16, 86)² = 118 336, `T_psf` domina: `per_task_s` = 310 632 + 16 384 = 327 016; `shared_s` = 96 801 436 (cella 16: ceil(1000/16) = 63).
+- `c` = 16, `m` = 3: `m_p` = 7, `T_fit` = 8·9·21 = 1512, `T_psf` = 8·49·21 = 8232, `T_bkg` = 16·16² = 4096, `T_flt` domina: `per_task_s` = 16 000 + 16 384 = 32 384.
 
 | Caso | B | Variante | Atteso |
 |---|---|---|---|
-| ea | 95 462 992 | — | `whole`, workers 1, `peak` 95 462 992, sotto working set: sì |
-| eb | 95 462 991 | — | stop, `minimum_feasible_bytes` 95 462 992 |
-| ec | 209 715 200 | — | workers min(4, 10 000, floor(114 334 128 / 81 920) = 1395) = 4, `peak` = `working_set` = 95 708 752, sotto working set: no |
-| ed | 95 544 912 | — | workers min(4, 10 000, floor(163 840 / 81 920) = 2) = 2, `peak` 95 544 912, sotto working set: sì |
-| ee | 95 462 992 | workers 2 espliciti | stop, `peak` 95 544 912 |
-| ef | 83 462 992 | CFA | `whole`, workers 1, `peak` 83 462 992 |
-| eg | 83 462 991 | CFA | stop, `minimum_feasible_bytes` 83 462 992 |
-| eh | 209 715 200 | `c` = 16 | workers 4, `per_task_s` 54 184, `peak` 95 835 440 |
-| ei | 209 715 200 | `c` = 16, `m` = 3 | workers 4, `per_task_s` 32 384, `peak` 95 748 240 |
-| ej | 209 715 200 | `tile_rows` 10 | `T_b` = 100, `T_s` 10 000, workers 4, `peak` 95 708 752 |
+| ea | 95 940 292 | — | `whole`, workers 1, `peak` 95 940 292, sotto working set: sì |
+| eb | 95 940 291 | — | stop, `minimum_feasible_bytes` 95 940 292 |
+| ec | 209 715 200 | — | workers min(4, 10 000, floor(114 101 924 / 327 016) = 348) = 4, `peak` = `working_set` = 96 921 340, sotto working set: no |
+| ed | 96 267 308 | — | workers min(4, 10 000, floor(654 032 / 327 016) = 2) = 2, `peak` 96 267 308, sotto working set: sì |
+| ee | 95 940 292 | workers 2 espliciti | stop, `peak` 96 267 308 |
+| ef | 83 757 948 | CFA | `whole`, workers 1, `peak` 83 757 948 |
+| eg | 83 757 947 | CFA | stop, `minimum_feasible_bytes` 83 757 948 |
+| eh | 209 715 200 | `c` = 16 | workers 4, `per_task_s` 327 016, `peak` 98 109 500 |
+| ei | 209 715 200 | `c` = 16, `m` = 3 | workers 4, `per_task_s` 32 384, `peak` 96 930 972 |
+| ej | 209 715 200 | `tile_rows` 10 | `T_b` = 100, `T_s` 10 000, workers 4, `peak` 96 921 340 |
 | ek | 100 000 000 | `frame_count` 1 | stop `invalid_input`, `resources.planner_input` |
 | el | 100 000 000 | `bpm_sources` 1 | stop `invalid_input`, `resources.planner_input` |
 | em | 100 000 000 | `debayer_radius` 2 | stop `invalid_input`, `resources.planner_input` |
