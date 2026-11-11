@@ -1,10 +1,10 @@
 # Lacune di M3.k: domande aperte per il coordinatore
 
-Stato: **APERTE** (bozza scritta col piano `plans/M3k.md`). Le parti chiuse dalle decisioni del coordinatore (`docs/decisions/M3-interfacce.md`) sono marcate «deciso dal coordinatore» col punto; il resto non è deciso qui: per ognuna fatti, opzioni e raccomandazione. Le decide il coordinatore prima dell'unità indicata, con le regole di `AGENTS.md` (decisione tecnica dopo le evidenze, registrata qui). Nessuna richiede l'utente: non toccano GUI, licenze irreversibili, costi o credenziali. L6 può portare a una libreria nuova in `third_party/`: vale il vincolo del progetto (uso commerciale gratuito, licenza certa, sorgente dentro `third_party/`, nessuna dipendenza di sistema), più l'audit su `fma` e l'emendamento di ADR-07.a riga 14 in K0. Le derivazioni numeriche di L7, di L10 e della «Tolleranza» del piano sono verificate con `python3 -S` (frazioni e decimal) in `tmp/m3k-num/num.py`, `tmp/m3k-num/kmax.py` e `tmp/m3k-num/nnl03.py` del worktree del piano.
+Stato: **APERTE** (bozza scritta col piano `plans/M3k.md`). Le parti chiuse dalle decisioni del coordinatore (`docs/decisions/M3-interfacce.md`) sono marcate «deciso dal coordinatore» col punto; il resto non è deciso qui: per ognuna fatti, opzioni e raccomandazione. Le decide il coordinatore prima dell'unità indicata, con le regole di `AGENTS.md` (decisione tecnica dopo le evidenze, registrata qui). Nessuna richiede l'utente: non toccano GUI, licenze irreversibili, costi o credenziali. L6 porta una libreria nuova in `third_party/` (CORE-MATH, deciso dal coordinatore, punto 42): vale il vincolo del progetto (uso commerciale gratuito, licenza certa, sorgente dentro `third_party/`, nessuna dipendenza di sistema), con i test di K2 su `fma` e ambiente FP e l'emendamento di ADR-07.a riga 14 in K0. Le derivazioni numeriche di L7, di L10 e della «Tolleranza» del piano sono verificate con `python3 -S` (frazioni e decimal) in `tmp/m3k-num/num.py`, `tmp/m3k-num/kmax.py` e `tmp/m3k-num/nnl03.py` del worktree del piano.
 
-Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§7.13, §8.13-§8.14, §10.10 C-09, §10.10.1, §11.7 righe 1881-1885, §11.11, §18.4, §20 ADR-10, §21.5, appendice D); `docs/contracts/ADR-17-varianza.md`, `ADR-03-pixel-maschere.md`, `ADR-09-algoritmi.md`, `ADR-07-cpu-simd.md`, `BASE-confini.md`, `ADR-06-budget-scheduler.md`; bozze in sola lettura di M3.c, M3.d, M3.e, M3.g, M3.h, M3.j, M3.l (`.claude/worktrees/m3<y>-plan/`); decisioni del coordinatore sulle interfacce (`docs/decisions/M3-interfacce.md`, punti 1-32); codice del checkout principale al commit `2f4d34e` (`image.hpp`, `image.cpp`, `operations.hpp`, `operations.cpp`, `job_types.hpp`, `fits_blocks.hpp`, `fits_header.cpp`, `calibration.cpp`, `master.cpp`; `tools/check_job_types.py`, `tools/trace.py`, `tools/check.sh`). Ricerca di testo normativo: `grep -rn "C-09\|ADR-10\|asinh\|M3\.k\|G-NOISE-NL\|bilanciamento\|gamut" docs/contracts docs/decisions` dà solo ADR-09.b righe 11, 41, 65, 132; ADR-17.b righe 109, 230, 285-290, 303, 376, 406, 408; ADR-03.b righe 301 e 490; `docs/decisions/README.md` riga 24. C-09 e ADR-10 non esistono in `docs/contracts/`.
+Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§7.13, §8.13-§8.14, §10.10 C-09, §10.10.1, §11.7 righe 1881-1885, §11.11, §18.4, §20 ADR-10, §21.5, appendice D); `docs/contracts/ADR-17-varianza.md`, `ADR-03-pixel-maschere.md`, `ADR-09-algoritmi.md`, `ADR-07-cpu-simd.md`, `BASE-confini.md`, `ADR-06-budget-scheduler.md`; bozze in sola lettura di M3.c, M3.d, M3.e, M3.g, M3.h, M3.j, M3.l (`.claude/worktrees/m3<y>-plan/`); decisioni del coordinatore sulle interfacce (`docs/decisions/M3-interfacce.md`, punti 1-46); codice del checkout principale al commit `2f4d34e` (`image.hpp`, `image.cpp`, `operations.hpp`, `operations.cpp`, `job_types.hpp`, `fits_blocks.hpp`, `fits_header.cpp`, `calibration.cpp`, `master.cpp`; `tools/check_job_types.py`, `tools/trace.py`, `tools/check.sh`). Ricerca di testo normativo: `grep -rn "C-09\|ADR-10\|asinh\|M3\.k\|G-NOISE-NL\|bilanciamento\|gamut" docs/contracts docs/decisions` dà solo ADR-09.b righe 11, 41, 65, 132; ADR-17.b righe 109, 230, 285-290, 303, 376, 406, 408; ADR-03.b righe 301 e 490; `docs/decisions/README.md` riga 24. C-09 e ADR-10 non esistono in `docs/contracts/`.
 
-Tutte si decidono in K0. Blocco degli emendamenti di K0 (il loro esito entra nel testo emendato): L2, L4, L5, L6 (emendamento di ADR-07.a riga 14 se A1, deviazione da ADR-09.b riga 132 se R-B), L9, L12 e L17 (se B). Blocco di K1: L14, L18. Blocco di K2: L1, L2, L3, L4, L5, L6, L7, L8, L10, L11, L15, L17, L18, L19 (stesso elenco del piano, §6 K2). Blocco di K5: L13, L16.
+Tutte si decidono in K0. Blocco degli emendamenti di K0 (il loro esito entra nel testo emendato): L2, L4, L5, L6 (parte del riferimento: deviazione da ADR-09.b riga 132 se R-B; l'emendamento di ADR-07.a riga 14 è deciso, punto 42), L9, L12 e L17 (se B). Blocco di K1: L14, L18. Blocco di K2: L1, L2, L3, L4, L5, L6, L7, L8, L10, L11, L15, L17, L18, L19 (stesso elenco del piano, §6 K2). Blocco di K5: L13, L16.
 
 ---
 
@@ -113,6 +113,8 @@ Tutte si decidono in K0. Blocco degli emendamenti di K0 (il loro esito entra nel
 
 ## L6. Valutazione diretta o LUT; bound in ulp di `asinh`; compatibilità con ADR-07.a; riferimento indipendente
 
+**Deciso dal coordinatore, punto 42** (valutazione, fonte del bound, ADR-07.a): A1 per `asinh`, `exp`, `sinh`, `asin` di CORE-MATH in `third_party/core-math/` a un commit fissato, con attribuzione MIT, compilati coi flag del progetto; K2 porta i test di risultato identico con FMA hardware e con `fma()` software (T-M3K-CMA-01) e di ambiente FP invariato senza stop `cpu.fp_mode` (T-M3K-CMA-02); audit `tmp/audit-core-math.md` del checkout principale portato in `docs/decisions/M3k-core-math.md` da K2; `pow` e `atan2` non si adottano. I fatti sotto «da verificare sul sorgente» (1)-(3) sono chiusi dall'audit; (4) lo chiude T-M3K-CMA-01. **Resta aperto** solo il riferimento indipendente (R-A o R-B), prima di K0 e di K2.
+
 **Domanda.** Gli operatori valutano la funzione per pixel o con una LUT? Da quale fonte viene il bound in ulp di `asinh` che la regola I richiede, compatibile con ADR-07.a? Con quale riferimento indipendente, con bound proprio, si verifica?
 
 **Fatti.**
@@ -176,7 +178,7 @@ Tutte si decidono in K0. Blocco degli emendamenti di K0 (il loro esito entra nel
 - F-POST-05.a.1 (M3.q) `requires_all` F-POST-04.a (riga 3791): i fattori stimati arrivano da M3.q, con incertezza propria.
 
 **Opzioni.**
-- A. Tutto dichiarato nella ricetta, senza default. `w_d ≥ 0` finiti, `|Σ w − 1| ≤ 4u` verificato in aritmetica esatta sui tre double, usati come dati (nessuna rinormalizzazione). `s_c` per canale (offset, entra nel riferimento) e `a > 0` comune (una scala per canale sarebbe un bilanciamento, che ha il suo operatore). Fattori del bilanciamento `s_c > 0` finiti, con `reference` canonico (`declared` o la chiave di un nodo di M3.q); incertezza dei fattori non propagata, dichiarata come limite.
+- A. Tutto dichiarato nella ricetta, senza default. `w_d ≥ 0` finiti, `|Σ w − 1| ≤ 4u` verificato in aritmetica esatta sui tre double, usati come dati (nessuna rinormalizzazione). `s_c` per canale (offset, entra nel riferimento) e `a > 0` comune (una scala per canale sarebbe un bilanciamento, che ha il suo operatore). Fattori del bilanciamento `s_c > 0` finiti, con `factors_source` senza default: in M3.k solo `declared` (valori e riferimento nella ricetta); la sorgente `color_node` (chiave del nodo del colore, valori letti a runtime dall'artefatto `astro.color_factors.v1`, digest nella chiave) la aggiunge M3.q in Q9b dopo il Gate M3.k chiamando il kernel puro di K6 (riconciliazione con la richiesta R2 di `plans/M3q.md`); incertezza dei fattori non propagata, dichiarata come limite nel contratto e nel report, senza codice di `measure` proprio (divergenza D3 del piano).
 - B. Pesi rinormalizzati dal prodotto: cambia un dato dichiarato in silenzio.
 - C. Pesi di default (per esempio uguali): un default che maschera una scelta assente, contrario a NC-21.
 
@@ -280,7 +282,7 @@ Tutte si decidono in K0. Blocco degli emendamenti di K0 (il loro esito entra nel
 - B. Solo `cpu_scalar`: richiede di dire che cosa fa `simd = avx2` (codice di stop nuovo) e `auto` (risolve a scalare anche con AVX2, contro la tabella di ADR-07.a): emendamento di ADR-07.a.
 - C. Funzione `asinh` vettoriale scritta dal progetto: bound nuovo da derivare per il percorso AVX2.
 
-**Raccomandazione: A.** Nessun emendamento di ADR-07.a per i percorsi, bit-identità verificabile (T-M3K-DET-01), costo trascurabile per operatori limitati dalla memoria. La funzione chiamata per corsia è quella scelta in L6: con A1 o A2 serve l'emendamento di L6, con E no.
+**Raccomandazione: A.** Nessun emendamento di ADR-07.a per i percorsi, bit-identità verificabile (T-M3K-DET-01), costo trascurabile per operatori limitati dalla memoria. La funzione chiamata per corsia è l'`asinh` di CORE-MATH (L6, deciso dal coordinatore, punto 42), con l'emendamento di ADR-07.a in K0.
 
 ---
 
@@ -403,3 +405,27 @@ Tutte si decidono in K0. Blocco degli emendamenti di K0 (il loro esito entra nel
 - Giro 1: FAIL, 20 MED e 20 LOW; artefatto `.omc/artifacts/ask/review-M3k-plan-round1-claude-20261111-1604.md`.
 - Giro 2, solo il delta: FAIL, 4 MED, 11 LOW e 1 rilievo fuori delta; artefatto `.omc/artifacts/ask/review-M3k-plan-round2-claude-20261111.md`.
 - Arbitraggio del coordinatore: MED del giro 2 accolti e corretti, nessun terzo giro; i contratti si rivedono nella loro unità.
+
+## Riconciliazione delle interfacce
+
+Decisioni del coordinatore (`docs/decisions/M3-interfacce.md`, punti 1-46) e richieste delle altre slice; piani citati per sezione e unità.
+
+Punti applicati:
+- Punto 34: i test rossi di K5…K14 si fondono solo col codice che li rende verdi (§2, §6 «Fusione del codice»).
+- Punti 36 e 45: ordine degli emendamenti sui file condivisi secondo la catena dei gate (`tools/trace.py prereqs`): `operations.hpp` e `operations.cpp` dopo H3 di M3.h e prima di M3.j, M3.i, M3.l, M3.m (§4 «File condivisi», §12 «Confini condivisi»); K0 parte dal testo delle unità di documenti di M3.c…M3.h sugli stessi contratti (C0a, D0a, E0a, F0a, G0a, H0) e le slice seguenti dal suo (§4, §6 ordine e «Possono partire prima», K0, §16). K5 tocca anche `operations.hpp` (§4).
+- Punto 42: L6 decisa (A1, CORE-MATH `asinh`, `exp`, `sinh`, `asin`; `pow` e `atan2` esclusi); K2 diventa «contratto C-09 e adozione di CORE-MATH» con `third_party/core-math/`, riga in `U12-third-party.md`, audit in `docs/decisions/M3k-core-math.md`, test T-M3K-CMA-01 e T-M3K-CMA-02, riesecuzioni T-M2F-02, fuzz breve, T-M2R5-05 (§4, §6 K2 e tabella dei modelli, §8 tabelle e tolleranze con `k_ulp = 0,5`, §10 punti 3-4, §11, §12, §13 «LUT» e `plans/M3.md` riga 67); emendamento di ADR-07.a in K0 non più condizionato (K0, §4); offerta OK9 a M3.q (§3); L6 e L13 aggiornate qui. Resta aperto in L6 solo il riferimento R-A/R-B.
+- Punto 46: nessun cambio (M3.k copia il WCS nelle card, non legge `astro.wcs.v1`).
+- Punti verificati già applicati, nessun cambio: 1, 2, 3, 9, 10, 13, 16, 17, 18, 23, 24, 27, 28, 29, 31, 32 (§2, §3, §6, §8, §10). Punti senza effetto su M3.k: gli altri.
+
+Richieste accolte:
+- M3.i, R1 di `plans/M3i.md` §3: le righe di OK2 servono a M3.i solo per le uscite lineari (OK2).
+- M3.j, divergenza 2 di `plans/M3j.md` §3: luminanza come offerta ferma, funzione pura esportata con la regola dei pixel invalidi di L15, unica implementazione chiamata anche dall'asinh (OK5, K7, test nuovo T-M3K-LUM-01, mappa di F-POST-06.a.1 e C-09).
+- M3.n, X8 di `plans/M3n.md` §3: funzione pura che applica la descrizione congelata del nodo, bit-identica all'artefatto del job (OK3, K12, T-M3K-DET-01).
+- M3.l, `plans/M3l.md` §3 (riga di OK4) e DN6: mappa per pixel dei pixel fuori regime e dei punti non derivabili restituita dalla funzione di G-NOISE-NL (OK4, K9, T-M3K-NNL-02).
+- M3.q, R2 di `plans/M3q.md` §13 e L7 A: `factors_source` senza default, in M3.k solo `declared`; `color_node` aggiunto da M3.q in Q9b col kernel puro di K6 (OK6, K5, T-M3K-C09-09, L8, §14).
+- M3.q, R5: chiusa dal punto 42 (OK9).
+- M3.h, L1 della bozza (pila senza righe): la funzione delle righe di M3.k su un ingresso senza righe si ferma con `var.marginal_input` (OK2, K9, T-M3K-ROW-01).
+
+Richieste non accolte:
+- M3.q, Q9b e L7 A: codice di `measure` per l'incertezza dei fattori non propagata emesso dal bilanciamento di M3.k. Cambierebbe il confine di `image` e la scelta di K10 (nessun codice proprio); con `declared` non c'è incertezza da dichiarare. Divergenza D3 del piano, al coordinatore.
+- M3.l, nomi degli esiti di G-NOISE-NL nella tabella di `plans/M3l.md` §3: restano quelli di L10 (divergenza D2, da adottare in M3.l; DN4b li usa già come metodo).
