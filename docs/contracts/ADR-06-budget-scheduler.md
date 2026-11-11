@@ -477,3 +477,82 @@ Calcolata a mano con gli ingressi della tabella di R3.2 (W = 1000, H = 1000, S =
 ## Fuori da M2
 
 Budget del viewer; eviction della cache; batch di ricerca dell'Advisor (ADR-06.b); prevenzione deadlock fra job diversi oltre la coda FIFO; GPU e VRAM.
+
+## Estensione C-01.b-bpm: piano del job della mappa e slot della mappa nella calibrazione `.b` (M3.c)
+
+Perimetro dichiarato prima del codice (decisioni L3 e L11 di `docs/decisions/M3c-lacune.md`; contratto [C-01.b-bpm](C-01-calibrazione-light.md#estensione-c-01b-bpm-bad-pixel-map-f-cal-04-m3c)). Copre F-RES-03 per il job del nodo di rilevazione della bad pixel map (unità C11a) e lo slot della mappa nel piano della calibrazione `.b` (unità C11b). Non copre: checkpoint, spill e resume del job della mappa (un job fermato si rilancia come job nuovo); pressione PSI durante il job della mappa.
+
+### Ingresso
+
+Campo nuovo di `planner_input` che seleziona il modello della mappa (nome indicativo `bpm_sources` = numero `n_s` ∈ {1, 2} di sorgenti; 0 lascia invariati i modelli esistenti). Con `n_s` > 0: `frame_count` > 0, `checkpoint` dichiarato o un campo della residenza a blocchi diverso dal valore iniziale danno `invalid_input`, `resources.planner_input` (il job della mappa non li usa, e un campo ignorato sarebbe una scelta nascosta); `n_s` > 2 lo stesso. `input_peak_bytes` è la somma `P` dei picchi di lettura delle sorgenti, ciascuno secondo ADR-03.a, «Limiti», punto 3 (file più campioni decodificati, maschera e varianza se l'HDU esiste): le sorgenti restano residenti per tutto il job, perché la classificazione di un pixel le legge entrambe.
+
+### Modello
+
+Simboli: `n_s`, `W`, `H`, `S = W·H`, `S_c` = numero di pixel del canale più grande (`S` per un'immagine mono, `⌈W/2⌉·⌈H/2⌉` per una CFA), `P`, `HB` = limite dell'header di uscita, `M` = `report_margin_bytes`, `D` = 2^20 (`master_digest_chunk_bytes`, blocco della riverifica dei digest in `finalize`), `C` = CPU utilizzabili (dimensione di `cpu_set`, altrimenti `cpu_count`), `B` = budget del pool.
+
+```
+out      = 6·S                        mappa in memoria: campioni f32 e maschera uint16
+enc      = out + HB                   codifica FITS della mappa (maggiorazione di R3.1)
+sel      = 8·S_c                      buffer f64 della selezione: valori validi di un canale, poi scarti
+                                      assoluti; riusato fra sorgenti e canali
+K_b      = 160·n_s + 64               per sorgente e canale (bound a 4): m̂, M̂ (2 · 8) e tre contatori
+                                      interi (alto, basso, source_invalid; 3 · 8), cioè 4 · 5 · 8 = 160;
+                                      per canale pixel con β = 1 e pixel marcati da entrambe (2 · 4 · 8 = 64)
+shared   = P + sel + out + enc + K_b + D + M
+task     = 96·n_s + 64                contatori parziali del task (4 · 3 · 8 per sorgente, più 64),
+                                      sommati in finalize; i task leggono le righe delle sorgenti residenti
+                                      e scrivono righe disgiunte della mappa
+t0       = tile esplicito, oppure min(64, max(1, ceil(H / (4·C))))        (lo stesso di R3.1)
+T        = ceil(H / t0)
+minimum_feasible_bytes = shared + task                                    (un worker)
+workers  = worker esplicito, oppure min(C, T, floor((B − shared) / task))
+peak     = shared + workers·task
+working_set = shared + min(C, T)·task
+```
+
+Il piano riporta `frame_residency = whole`, `master_residency = whole`, nessuno spill, `staging_bytes` = 0, `whole_minimum_bytes` = `minimum_feasible_bytes` (una sola residenza), `budget_below_working_set = (B < working_set)`, `task_queue_capacity` dalla configurazione, `user_fixed` come in R3.1. Il piano entra nella provenance del job (`details.resource_plan`) e non cambia durante l'esecuzione. Il tile non cambia la memoria (`task` non dipende da `t`): cambia solo `T`. `TPL` di R3.2 non serve: la mappa si codifica una volta, dall'immagine residente, come l'uscita della residenza intera di R3.1.
+
+### Stop
+
+Tutti prima di ogni prenotazione e di ogni lettura dei campioni, con `budget`, `sched.job_exceeds_budget` e nel contesto `picco`, `budget_bytes`, `minimum_feasible_bytes`, `shared_bytes`, `per_task_bytes`, `working_set_bytes`, `residenza` = `bpm`:
+
+- `B < minimum_feasible_bytes` (anche in automatico), con `picco` = `minimum_feasible_bytes`;
+- worker esplicito con `peak > B`.
+
+Ogni grandezza si calcola con prodotti e somme controllati; oltre 2^64 − 1 dà lo stesso stop con `non rappresentabile` al posto del valore. Il budget si controlla due volte come in ADR-03.a (dopo il piano dagli header e sul buffer letto).
+
+Tabella di riferimento (calcolata a mano; ingressi del pianificatore dati come numeri): W = 1000, H = 1000, S = 10^6, HB = 100 000, M = D = 1 048 576. Due sorgenti CFA: `P` = 36 000 000, `S_c` = 500·500 = 250 000; `out` = 6 000 000; `enc` = 6 100 000; `sel` = 2 000 000; `K_b` = 384; `shared` = 36 000 000 + 2 000 000 + 6 000 000 + 6 100 000 + 384 + 1 048 576 + 1 048 576 = 52 197 536; `task` = 256; `minimum_feasible_bytes` = 52 197 792. Con C = 4: `t0` = 63, T = 16, `working_set` = 52 197 536 + 4·256 = 52 198 560.
+
+| Caso | B | C | Variante | Atteso |
+|---|---|---|---|---|
+| ba | 104 857 600 | 4 | — | tile 63, T 16, workers 4, picco 52 198 560, sotto working set: no |
+| bb | 52 198 559 | 4 | — | workers 3 (floor(1023 / 256)), picco 52 198 304, sotto working set: sì |
+| bc | 52 197 792 | 4 | — | workers 1, picco 52 197 792 |
+| bd | 52 197 791 | 4 | — | stop, `minimum_feasible_bytes` 52 197 792 |
+| be | 52 197 792 | 4 | workers 2 | stop, picco 52 198 048 |
+| bf | 104 857 600 | 2 | tile 10 | tile 10, T 100, workers 2, picco 52 198 048 |
+| bg | 58 197 791 | 4 | due sorgenti mono (`S_c` = S, `sel` = 8 000 000) | stop, `minimum_feasible_bytes` 58 197 792 (`shared` 58 197 536) |
+| bh | 34 197 536 | 4 | una sorgente CFA, `P` = 18 000 000 (`K_b` 224, `task` 160, `shared` 34 197 376) | workers 1, picco 34 197 536 |
+| bi | 2^64 − 1 | 4 | W = H = 65 536, `P` = 2^64 − 1 | stop, `shared_bytes` e `minimum_feasible_bytes` `non rappresentabile` |
+
+### Job della mappa
+
+`resources` della configurazione entra nel pianificatore con `bpm_sources` = `n_s`, come per il job del master; lo scheduler riceve `scheduler_tuning_of(resources)`. Ordine: piano dagli header delle sorgenti, prenotazione di `peak`, lettura verificata delle sorgenti (OB-11), statistiche di C-01.b-bpm §bpm.6 nel `prepare` sull'intera immagine (stop `bpm.channel_empty`, `bpm.scale_zero`, `bpm.statistic_nonfinite` prima dei task), task di classificazione per blocchi di `tile` righe, `finalize` con somma dei contatori, riverifica dei digest e pubblicazione di mappa e report. Nessuna prenotazione dopo quella del piano.
+
+### Slot della mappa nel piano della calibrazione `.b`
+
+Si aggiunge all'estensione «piano della calibrazione `.b`» (unità C0a, L11), che somma i termini degli slot usati dalla ricetta. Lo slot `bad_pixel_map`, quando presente, è un ingresso in più nella somma, con i simboli di R3.1 e R3.2:
+
+- **Residenza intera.** `P` comprende il picco di lettura della mappa, `P_map` = file + `S·E_map` + `2·S` (nessun HDU `VARIANCE`, che C-01.b-bpm §bpm.2 ferma dall'header); la mappa resta residente come gli altri ingressi.
+- **Residenza a blocchi.** Termini di R3.2 per `k = map`: `b_map` = |BITPIX| / 8 (1 per la mappa del prodotto), `I_map` = 1 se c'è l'HDU `INVALID`, `E_map` = 4 per BITPIX 8, 16 e −32 e 8 per gli altri (ADR-03.a), `V_map` = 0. Quindi `R_raw` cresce di `W·(b_map + 2·I_map)`, `R_band` di `W·(E_map + 2)`, `G` di `1 + I_map`. La passata di validazione dei campioni della mappa nel `prepare` (C-01.b-bpm §bpm.2) usa `in_band`, già contato.
+- **Contatori.** Per canale (bound a 4) `map_pixels` e `map_only_pixels`: 64 byte condivisi (totali) e 64 byte per task (parziali, sommati in `finalize`).
+- Stop: quelli dell'estensione di C0a, prima di ogni prenotazione; la mappa non usa lo spill.
+
+Riferimento (calcolato a mano sul caso della tabella di R3.2: W = H = 1000, `t` = 63, T = 16), mappa del prodotto con `BITPIX = 8` e senza `INVALID`: residenza a blocchi `R_raw` + 1000 e `R_band` + 1000·(4 + 2) = 6000, quindi `in_band` + 63·7000 = 441 000, `per_task_b` + 441 064, `shared_b` + 441 000 + 32·16·1 + 64 = 441 576, `B_min` + 882 640; residenza intera, file di 2880 + 348·2880 = 1 005 120 byte, `P_map` = 1 005 120 + 6 000 000 = 7 005 120, `W_min` + 7 005 120 + 64 + 64 = 7 005 248.
+
+### Test
+
+| ID | Clausola |
+|---|---|
+| T-M3C-MEM-02 | Pianificatore sui casi ba-bi; `bpm_sources` con `frame_count` > 0, con `checkpoint`, con un campo della residenza a blocchi, con valore 3: `resources.planner_input`; `bpm_sources` = 0 lascia invariati i casi a-o e p-z. Job reale con budget = minimo − 1 (stop prima di ogni prenotazione e lettura dei campioni, picco del pool 0, nessun artefatto), = minimo (completato, mappa bit-identica a quella con budget ampio), worker esplicito oltre il budget (stop). Piano nella provenance |
+| T-M3C-MEM-01 (esteso, C11b) | Piano della calibrazione `.b` con lo slot della mappa, residenza intera e a blocchi: incrementi del riferimento sopra contro il calcolo a mano; minimo − 1 → stop prima di ogni prenotazione; minimo → completato |

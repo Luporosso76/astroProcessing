@@ -556,3 +556,14 @@ Criteri fissati qui, prima di ogni misura; oracle scritti a mano nel test.
 - `history.unknown` si basa sulla fase dichiarata: un file dichiarato `raw` ma elaborato fuori dal prodotto non si riconosce.
 - Gli insiemi accettati dalle misure appartengono ai contratti delle misure, non ancora scritti.
 - I riferimenti ad ADR-16.b valgono per la versione indicata in §b.12.
+
+### b.19 Origine estesa di `master_invalid`: bad pixel map (F-CAL-04, M3.c)
+
+Decisione: `docs/decisions/M3c-lacune.md`, L3, opzione 3B. Contratto della mappa: [C-01.b-bpm](C-01-calibrazione-light.md#estensione-c-01b-bpm-bad-pixel-map-f-cal-04-m3c). Unità: C11b.
+
+- **Regola.** Il bit 3 `master_invalid` ha l'origine «pixel invalido in un master usato, oppure marcato dalla bad pixel map della ricetta (`β = 1`, C-01.b-bpm §bpm.7)». Sostituisce l'origine del bit 3 nella tabella di ADR-03.a. Un pixel marcato dalla mappa è trattato come un pixel su cui un master usato ha un bit: campione e varianza NaN (invariante di ADR-03.a), bit degli ingressi uniti, bit dell'operatore che dipendono da un ingresso valido non valutati (ADR-16.a §7).
+- **Invariati.** `bit_names`, `reserved_mask = 0xFC00`, bit riservati 10–15, lettori e scrittore FITS, conteggi per bit dei report della calibrazione `.a` e del master, T-M3A-TYP-08. Gli invarianti di ADR-03.a valgono senza modifiche.
+- **Fatto.** Nella maschera il bit non distingue un pixel della mappa da un pixel reso invalido da un master; anche `pixels_with_bit.master_invalid` del report della calibrazione `.b` li somma. L'origine si legge dalla voce `bad_pixel_map` del report (`map_pixels`, `map_only_pixels`, C-01.b-bpm §bpm.10) e dalla provenance del nodo.
+- **Immagine della mappa.** È un'immagine `image` con un piano, layout `mono` o `cfa`, campioni in {0, 1}, `unit = dimensionless`, maschera tutta a 0 e `variance`, `coverage`, `decoder_state` assenti; i controlli propri (valori, bit, HDU vietati) sono di C-01.b-bpm §bpm.2 (codici `bpm.*`), non di `validate_image`. Usata in uno slot di master non ha descrittore: si applica la regola esistente (`calib.master_state_unknown`).
+
+Verifica: T-M3C-BPM-05 (marcatura, NaN, conteggi, rilettura dal FITS), T-M3A-C01-09 esteso; T-M3A-TYP-08 rieseguito invariato.

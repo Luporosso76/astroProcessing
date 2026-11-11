@@ -210,3 +210,252 @@ Ammesse senza cambiare il contratto: blocchi di righe e streaming (ADR-06), perc
 - L'offset del modello di rumore (`noise_model.offset_adu`, ADR-17.a) resta una dichiarazione della ricetta. Il prodotto non lo ricava da `b_L`.
 - I riferimenti di §5 non sono riletti in questa unità.
 - C-14 e C-16 devono dichiarare l'accettazione di `calib.offset.known_not_removed`.
+
+## Estensione C-01.b-bpm: bad pixel map (F-CAL-04, M3.c)
+
+Stadio: C-01.b (registro riga 3428), estensione assegnata dal piano della slice (`plans/M3c.md`, unità C0b). Requisito: F-CAL-04, P0, stadio M3.c (riga 1843, voce D.4 riga 3187): «Rileva hot pixel, dead pixel e pixel anomali; usa bad-pixel map; il comportamento ai bordi è definito; la maschera si propaga a stacking e post-processing». Archi: F-CAL-04 `requires_all` F-CAL-02.b (riga 3731); F-CAL-06.b `requires_all` F-CAL-04 (riga 3733). Piano: §9.7 (righe 1288-1300, correzione cosmetica), §9.8 (1302-1312, maschere di bad pixel propagate), §10.1 (1335-1351, template), §10.2 campo 7 (riga 1365), §13.6 (riga 2115, hot pixel contro cosmico), NFR-TEST-02 (riga 2020, fixture con hot pixel). Decisione: `docs/decisions/M3c-lacune.md`, L3 (1C, 2A, 3B) e L11. Dipendenze: [ADR-03.b](ADR-03-pixel-maschere.md) §b.19 (marcatura), [ADR-06](ADR-06-budget-scheduler.md), «Estensione C-01.b-bpm» (memoria), [ADR-09.b](ADR-09-algoritmi.md#estensione-adr-09b-algoritmi-p0-di-m3) §b.2 e §b.4 (formulazione e classi), [ADR-16.b](ADR-16-stati-master.md#estensione-adr-16b-matrice-completa-della-calibrazione-m3) §b.1, §b.2, §b.7, §b.8 (ricetta, stati, decoder, P-LOST), [D-09.b](../decisions/D-09-soglie.md). Unità che la implementano: C11a (rilevazione, job della mappa, validazione della mappa esterna), C11b (slot nella ricetta `.b`, marcatura, P-LOST).
+
+Ogni clausola è una **regola** (vincolo del prodotto, verificato dal test indicato), un **fatto** (con derivazione o fonte) o un'**ipotesi** (dichiarata, con il limite che la riguarda). Le parti di C-01.b sopra restano valide salvo i punti di §bpm.13. Notazione: `x_i` campione del pixel `i` della sorgente, `c(i)` il suo canale, `fl` l'arrotondamento al più vicino pari in f64, `u = 2^-53`.
+
+Fuori da C-01.b-bpm, ognuno con il suo rinvio:
+
+- **Correzione cosmetica e interpolazione** dei pixel marcati (§9.7: «una tecnica cosmetica non è una correzione equivalente»): F-CAL-07, P1, M6.f (riga 1846). Questo contratto non la consente: un pixel marcato resta invalido (ADR-03, «Un pixel invalido non riceve mai epsilon, zero o interpolazione»).
+- **Rilevazione locale** (scarto da una statistica nell'intorno, opzione 2B di L3) e modelli del gradiente del dark (amp glow): F-CAL-07, P1, M6.f. Il limite che ne segue è in §bpm.3.
+- **Soglie assolute** in ADU o in frazione di `Q` (opzione 2C di L3): non P0 (ADR-09.b §b.1, una sola formulazione).
+- **Uso della maschera nello stack**: F-STK-02 (riga 1867) e C-07, M3.h; qui si prova solo che il pixel marcato appartiene all'insieme degli invalidi (§bpm.7). **Post-processing**: ogni operatore propaga i bit per l'invariante di unione di ADR-03 (T-M2E-14), verificato nel contratto di ciascun operatore.
+- **Mappa nella ricetta `.a`** (ADR-16.a): nessuno slot.
+- **Advisor** (righe 2048, 2075: conteggio dei pixel anomali come metrica): C-17, C-19, M3.r. Il report di §bpm.10 ne è un ingresso.
+
+Tracciabilità del testo del piano:
+
+| Frase | Dove | Test |
+|---|---|---|
+| «Rileva hot pixel» | §bpm.1, categoria `dark_high` | T-M3C-BPM-01, 02, 04 |
+| «dead pixel» | §bpm.1, categoria `flat_low` | T-M3C-BPM-01, 02, 04 |
+| «e pixel anomali» | §bpm.1, categorie `dark_low`, `flat_high`, `source_invalid` | T-M3C-BPM-01 |
+| «usa bad-pixel map» | §bpm.7, slot `bad_pixel_map` (mappa del prodotto o esterna), marcatura | T-M3C-BPM-05, 06, T-M3C-MEM-01 |
+| «il comportamento ai bordi è definito» | §bpm.7, «Bordi» | T-M3C-BPM-03 |
+| «la maschera si propaga a stacking e post-processing» | §bpm.7, «Propagazione»; rinvio a M3.h (F-STK-02, C-07) e ai contratti degli operatori di post-processing | T-M3C-BPM-05 (appartenenza agli invalidi) |
+| §9.7, correzione cosmetica «se il contratto lo consente» | non consentita; rinvio a F-CAL-07 | — |
+| §9.8 e §10.2 campo 7, maschere di bad pixel propagate | §bpm.7 | T-M3C-BPM-05, T-M3A-C01-09 esteso |
+| §13.6, hot pixel contro cosmico | §bpm.3, H-PERS e avvisi | T-M3C-BPM-04 (a) |
+| NFR-TEST-02, fixture con hot pixel | §bpm.9 | T-M3C-BPM-01, 04 |
+
+### bpm.1 Problema matematico
+
+**Mappa.** Una bad pixel map è un'immagine `β(x, y) ∈ {0, 1}` sulla griglia del sensore del light: `β = 1` dichiara il pixel inutilizzabile. Due sorgenti, scelte nella ricetta della calibrazione `.b` prima dell'esecuzione (L3, 1C): la mappa prodotta da un nodo di rilevazione (sotto) oppure una mappa esterna dichiarata (§bpm.2).
+
+**Rilevazione** (regola; formulazione P0 di ADR-09.b §b.2). Ingressi: uno o due master sorgente, `dark` (per i pixel caldi) e `flat` (per i pixel morti). Per ogni sorgente `s` e ogni canale `c` (i quattro canali CFA, con G1 e G2 distinti secondo `cfa_layout` di ADR-03; un solo canale per un'immagine mono), sull'insieme `V_(s,c)` dei pixel validi del canale (nessun bit di invalidità nella sorgente), di numero `n_(s,c)`:
+
+```
+m̂_(s,c)  = med { x_i : i ∈ V_(s,c) }                        posizione
+d_i      = fl(x_i − m̂_(s,c(i)))                              scarto con segno, i ∈ V_(s,c)
+a_i      = |d_i|                                             scarto assoluto (|fl(y)| = fl(|y|): esatto)
+M̂_(s,c)  = med { a_i : i ∈ V_(s,c) }                        scala (MAD non scalata)
+alto(i)  ⇔  d_i > h_s · M̂_(s,c(i))                         confronto esatto fra reali
+basso(i) ⇔  −d_i > l_s · M̂_(s,c(i))                        confronto esatto fra reali
+```
+
+`med` di un insieme ordinato `z_(1) ≤ … ≤ z_(n)` vale `z_((n+1)/2)` con `n` dispari e `fl(fl(z_(n/2) + z_(n/2+1)) / 2)` con `n` pari, come la mediana di ADR-16.a §6. I campioni f32 si convertono in f64 senza errore. I prodotti `h_s · M̂` e `l_s · M̂` non si arrotondano: il confronto è quello fra i reali, come il controllo termico di ADR-16.b §b.5 (per esempio con una trasformazione esente da errore o in aritmetica razionale; la tecnica è dell'implementazione, l'esito no).
+
+Categorie, che rendono le tre parole del registro senza ambiguità:
+
+| Sorgente | Coda | Categoria del report | Registro |
+|---|---|---|---|
+| `dark` | alta | `dark_high` | hot pixel |
+| `flat` | bassa | `flat_low` | dead pixel |
+| `dark` | bassa | `dark_low` | pixel anomalo |
+| `flat` | alta | `flat_high` | pixel anomalo |
+| ogni sorgente | — | `source_invalid`: pixel con un bit di invalidità nella sorgente | pixel anomalo |
+
+`β(i) = 1` se e solo se per almeno una sorgente il pixel è in una delle cinque categorie. Una coda con soglia `disabled` (§bpm.2) non marca nessun pixel.
+
+**Fatto 1 (equivarianza).** In aritmetica reale `m̂(a x + b) = a m̂(x) + b` e `M̂(a x + b) = |a| M̂(x)`, quindi per `a > 0` la classificazione non cambia sotto `x ↦ a x + b`: non dipende dall'offset del master né dalla sua scala, quindi né dal livello del bias né dal livello del flat. In f64 vale esattamente dove le operazioni sono esatte (fixture di T-M3C-BPM-02).
+
+**Fatto 2 (punto di rottura).** Con `h_s, l_s ≥ 1` una sorgente marca come `alto` o `basso`, le due code insieme, al più `⌊n_(s,c)/2⌋` pixel validi del canale. Derivazione: `M̂` è la mediana degli `a_i`, quindi almeno `⌈n/2⌉` valori hanno `a_i ≤ M̂` (con `n` pari il valore `fl(fl(a + b)/2)` sta fra i due centrali, perché `fl` è monotona e i due centrali sono rappresentabili); un pixel marcato ha `a_i > h M̂ ≥ M̂` con `M̂ > 0` (§bpm.10 ferma `M̂ = 0`). Quindi la maggioranza di ogni canale resta non marcata da ogni sorgente.
+
+**Fatto 3 (lettura gaussiana della soglia).** Se i pixel non difettosi di un canale sono indipendenti `N(μ, σ²)`, per `n → ∞` si ha `m̂ → μ` e `M̂ → q σ` con `q = Φ⁻¹(3/4) ≈ 0.6745`, perché `P(|Z| ≤ q) = 1/2 ⇔ 2Φ(q) − 1 = 1/2` (Hampel 1974, §bpm.5). Una soglia di `k σ` corrisponde quindi a `h = k / q ≈ 1.4826 k`. Il prodotto non usa `q`: il fattore che rende la MAD «scalata» (L3) sta nella soglia dichiarata. Motivo: `q` è irrazionale, non ha un valore f64 esatto, e il confronto esatto di sopra diventerebbe un prodotto di tre fattori con una costante arrotondata scelta dall'implementazione.
+
+### bpm.2 Dominio, unità e prerequisiti
+
+**Nodo di rilevazione** (operatore nuovo, nome indicativo `calib.bad_pixel_map`). Regole; ogni stop è prima del nodo, salvo quelli marcati «job»:
+
+- Sorgenti: almeno una, al più una per ruolo, ruolo `dark` o `flat`. Nessuna sorgente: `invalid_input`, `bpm.no_source`. Un altro ruolo (`bias`, `dark_flat`) o due sorgenti dello stesso ruolo: `invalid_input`, `bpm.source_role`. Motivo dell'esclusione del bias: i pixel caldi sono un difetto della corrente di buio, che il bias non contiene.
+- Ogni sorgente è un master del prodotto (ingresso `from_node`, con le regole e i codici di ADR-16.a, «Aggiunte di R2»: slot `current`, descrittore derivato, artefatto `primary`) o un master esterno con descrittore dichiarato, letto in FITS. Stati ammessi: quelli `usable` del ruolo in ADR-16.b §b.2 (`dark`: `D` o `D'`; `flat`: `raw`, `corrected_unnormalized`, `calibrated` con normalizzazione dichiarata); altro stato: `metadata_missing`, `bpm.master_state_unknown` per `unknown`, `unsupported`, `bpm.source_state` per gli altri, con lo stato nel contesto. Fase, linearità e unità come ADR-16.b §b.2 per il ruolo (codici `op.phase_blocked`, `op.linearity_blocked`, `bpm.unit`); layout `mono` o `cfa`, altrimenti `unsupported`, `bpm.plane_layout`; coverage presente: `unsupported`, `bpm.coverage_input` (stesso fatto di C-01.b C7.3).
+- Due sorgenti: uguaglianza esatta di larghezza, altezza, binning, CFA (pattern e offset), `camera`; `roi_x`, `roi_y`, `readout_mode`, `row_order` se presenti in entrambe (le regole L–F di ADR-16.a §2, senza `filter`, che il dark non ha). Campo richiesto assente: `metadata_missing`, `bpm.metadata.<campo>`; differenza: `incompatible`, `bpm.mismatch.<campo>`. Stato del decoder: sorgenti tutte con `frame_decoder_states` o tutte senza, altrimenti `incompatible`, `bpm.decoder_state_mixed`; campi strutturali di ADR-16.b §b.7 uguali, altrimenti `incompatible`, `bpm.decoder_state_mismatch.<campo>`. Il nero non si confronta: la classificazione è invariante per traslazione (fatto 1).
+- **Parametri obbligatori, senza default** (assente, non finito o fuori dominio: `invalid_input`, `bpm.param.<nome>`): per ogni sorgente dichiarata, le due soglie della tabella di §bpm.1, `bpm_dark_high_k`, `bpm_dark_low_k`, `bpm_flat_low_k`, `bpm_flat_high_k`, ciascuna un f64 finito `≥ 1` oppure il valore esplicito `disabled`. Le due soglie di una sorgente entrambe `disabled`: `invalid_input`, `bpm.param.<ruolo>_all_disabled`. Soglie di una sorgente non dichiarata: `invalid_input`, `bpm.param_not_applicable.<nome>`. Il dominio `≥ 1` è la condizione del fatto 2.
+- Chiave del nodo: sorgenti (chiave del nodo o digest, con descrittore), soglie, `bpm_algorithm_version = 1`. Stessi ingressi e soglie danno la stessa chiave; ogni soglia, sorgente o versione diversa la cambia (T-M3C-BPM-01).
+
+**Mappa esterna** (slot della ricetta, §bpm.7). File FITS letto col confine degli ingressi (BASE §2.5), un piano, layout `mono` o `cfa`. Controlli dall'header, alla creazione del nodo di calibrazione e nel preflight: unità `dimensionless` (da `BUNIT` o dichiarata, ADR-03 `metadata_source = declared`), assente `metadata_missing`, `bpm.metadata.unit`, diversa `unsupported`, `bpm.unit`; HDU `VARIANCE`: `invalid_input`, `bpm.map_variance`; HDU `COVERAGE`: `invalid_input`, `bpm.map_coverage`; più di un piano o layout `rgb`/`multi_plane`: `unsupported`, `bpm.plane_layout`. Controlli sui campioni, nel `prepare` del job di calibrazione, prima di calcolare un pixel di uscita: ogni campione vale esattamente 0 o 1, altrimenti `invalid_input`, `bpm.value` (posizione e valore nel contesto); nessun bit di invalidità (compreso il NaN, che il lettore marca `source_nonfinite`), altrimenti `invalid_input`, `bpm.map_invalid_pixel`. Lo stesso controllo vale per l'artefatto della mappa del prodotto: per costruzione lo supera (§bpm.7), e un artefatto cambiato lo ferma prima il digest (§bpm.10).
+
+### bpm.3 Ipotesi e limiti
+
+- **H-PERS** (ipotesi). Un pixel anomalo nella sorgente è un difetto stabile del sensore, presente anche nel light. Un evento transitorio nei frame della sorgente (raggio cosmico) può essere marcato: «su un singolo frame l'ambiguità resta» (§13.6, riga 2115); con più frame e un metodo con rejection la persistenza riduce l'ambiguità senza eliminarla. Il report la dichiara sempre; con `combine_count = 1` aggiunge l'avviso `bpm_single_frame`, con `combine_count` assente (master esterno) l'avviso `bpm_frame_count_unknown`.
+- **H-GLOB** (ipotesi). Fuori dai difetti la distribuzione di un canale ha una sola posizione e una sola scala. **Limite**: un gradiente (amp glow nel dark, vignettatura e polvere nel flat) entra nella MAD e, se lo scarto della struttura supera la soglia, la struttura è marcata come anomala (agli angoli col glow, nelle macchie di polvere del flat). Il prodotto non separa struttura e difetto: richiede la rilevazione locale (2B), fuori (F-CAL-07). Il report dà per canale `m̂`, `M̂` e i conteggi, da cui l'utente legge l'effetto.
+- **H-STAB** (ipotesi). I difetti non cambiano fra l'acquisizione delle sorgenti (o della mappa esterna) e il light. Il prodotto confronta solo la geometria (§bpm.7), non temperatura, esposizione o data.
+- **Limite H-SEL.** Con una mappa rilevata dallo stesso master usato nella catena, i pixel tenuti sono quelli con `|d_i|` entro la soglia: la mappa dipende dal rumore di quel master. Il valore di ogni pixel tenuto non cambia, ma la popolazione dei pixel tenuti è condizionata alla selezione. L'effetto su statistiche di popolazione a valle non è derivato.
+- **Limite «canale tutto anomalo».** La statistica è per canale: un canale uniformemente anomalo (piano di colore morto, canale con offset diverso) non si rileva, e per il fatto 2 una sorgente non marca mai la maggioranza di un canale.
+
+### bpm.4 Alternative e scelta
+
+| Alternativa | Esito | Motivo |
+|---|---|---|
+| A. Mediana e MAD per canale su tutta l'immagine, soglie dichiarate (2A) | **Scelta** (L3) | Punto di rottura 50% di mediana e MAD (Hampel 1974; Rousseeuw e Croux 1993): i difetti, anche numerosi, non spostano la soglia. Nessun intorno, quindi nessun bordo proprio. Classificazione deterministica e verificabile in modo esatto (§bpm.9) |
+| B. Statistica locale nell'intorno dello stesso colore, raggio dichiarato (2B) | Fuori, F-CAL-07 | Separa struttura e difetto, ma richiede una regola di bordo e un raggio; non decisa per P0 (L3) |
+| C. Soglie assolute in ADU (dark) e in frazione di `Q` (flat) (2C) | Scartata | Dipende dall'offset e dal livello: viola il fatto 1 e non si trasferisce fra camere e sessioni |
+| D. Media e deviazione standard con sigma clipping iterativo | Scartata | Punto di rottura nullo al primo passo e numero di iterazioni da fissare; la mediana dà la stessa posizione senza iterazioni |
+| E. Scarto per pixel normalizzato col piano `VARIANCE` del master | Scartata | Il piano misura il rumore temporale della stima del master, non la dispersione spaziale fra pixel che definisce un pixel anomalo; un pixel caldo stabile ha varianza piccola e scarto spaziale grande |
+| F. Mappa solo esterna (1B) o solo rilevata (1A) | Scartate (L3, 1C) | Un solo slot copre «rileva» e «usa una bad-pixel map» del registro |
+
+### bpm.5 Riferimenti indipendenti e stato
+
+Nessuno dei testi è stato riletto in questa unità; il contratto non usa loro valori numerici. Il fatto 3 è derivato in §bpm.1.
+
+- MAD, funzione d'influenza e punto di rottura: F. R. Hampel, «The influence curve and its role in robust estimation», *Journal of the American Statistical Association* 69(346), 1974.
+- Stimatori robusti di scala: P. J. Rousseeuw, C. Croux, «Alternatives to the median absolute deviation», *Journal of the American Statistical Association* 88(424), 1993; P. J. Huber, E. M. Ronchetti, *Robust Statistics*, 2ª ed., Wiley 2009.
+- Pixel difettosi, dark e flat nella caratterizzazione del sensore: EMVA Standard 1288, release 4.0, 2021 (pixel difettosi da immagini al buio e illuminate); S. B. Howell, *Handbook of CCD Astronomy*, 2ª ed., Cambridge University Press 2006, cap. 4.
+- Aritmetica in virgola mobile: come §5 (Higham; IEEE 754-2019).
+- Intervallo binomiale esatto: come ADR-09.b §b.8 (Clopper e Pearson 1934).
+
+Nessuna derivazione da software esistente (DEC-02, NC-15).
+
+### bpm.6 Numerica, stabilità e varianza
+
+- **Ordine delle operazioni** (regola): per sorgente e canale, nel `prepare` e sull'intera immagine prima dei task, `m̂` poi `M̂` con le definizioni di §bpm.1; nei task, per pixel, `d_i` e i due confronti esatti. Ogni passo è un'operazione IEEE con arrotondamento corretto (`−`, `+`, `/2`) o un confronto esatto: dati i campioni, `m̂`, `M̂` e la mappa sono funzione dei soli ingressi.
+- **Non finiti** (regola): `fl(z_(n/2) + z_(n/2+1))` o un `d_i` non finito (possibile solo con master f64 di modulo vicino a `DBL_MAX`): `numeric`, `bpm.statistic_nonfinite`, job, prima dei task, con sorgente e canale.
+- **Rapporto con l'aritmetica reale.** La formulazione è quella in f64 di §bpm.1. Una definizione in aritmetica reale darebbe un esito diverso solo per pixel il cui scarto dista dalla soglia meno degli arrotondamenti di `m̂` (con `n` pari), di `d_i` e di `M̂`, ciascuno al più `u` relativo al proprio risultato (fatto: arrotondamento corretto IEEE 754; le statistiche d'ordine sono 1-lipschitziane in norma infinito). Prodotto e oracle usano la definizione in f64, quindi nessun bound su questa differenza entra in un criterio.
+- **Varianza.** La mappa non ha varianza (`variance` assente). Nella calibrazione un pixel marcato ha varianza NaN (§bpm.7); la varianza dei pixel non marcati non cambia.
+
+### bpm.7 Maschere, metadati e bordi
+
+**Artefatto della mappa** (regola). Il nodo di rilevazione pubblica:
+
+- `primary`: FITS con primario `BITPIX = 8`, `BZERO = 0`, `BSCALE = 1`, valori 0 e 1, letto come f32 esatto (ADR-03, tabella dei BITPIX); geometria, binning, `roi_x`, `roi_y`, `camera`, `readout_mode`, `row_order` e CFA (`BAYERPAT`, `XBAYROFF`, `YBAYROFF`) uguali a quelli delle sorgenti; `BUNIT = 'dimensionless'`; nessun HDU `INVALID`, `VARIANCE`, `COVERAGE`. In memoria è un'immagine `image` con `unit = dimensionless`, `phase` e `linearity` assenti, `variance`, `coverage` e `decoder_state` assenti, `measure` presente e vuota (i codici derivati `linearity.unknown` e `variance.absent` seguono da ADR-03.b §b.13), maschera tutta a 0;
+- `report`: JSON canonico di §bpm.10;
+- `provenance`: come ogni nodo (ADR-05).
+
+Il nodo porta nei parametri i `frame_decoder_states` delle sorgenti (ADR-16.b §b.7), uguali per i campi strutturali per la regola di §bpm.2.
+
+**Pixel già invalidi nella sorgente** (regola). Non entrano in `V_(s,c)` né nelle statistiche; nella mappa valgono 1, categoria `source_invalid`. Motivo: un pixel saturo o non finito in un master è inutilizzabile anche quando la mappa si applica con un altro master; con lo stesso master il pixel sarebbe comunque `master_invalid` (ADR-16.a §7), quindi l'uscita non cambia.
+
+**Bordi** (regola). Nessun intorno: ogni pixel, compresi prima e ultima riga e colonna e i quattro angoli, si classifica con la stessa regola dei pixel interni, con il canale dato da `cfa_layout`; nessun bit `support_incomplete` e nessun pixel escluso per posizione. Con larghezza o altezza dispari i canali hanno numerosità diverse, e ognuno usa i propri pixel. La mappa ha la geometria delle sorgenti: nessun ritaglio, traslazione o ricampionamento, né nella rilevazione né nell'uso; l'overscan non entra nell'immagine (ADR-08.b §2.3). Nella calibrazione resta C-01.b §7: senza kernel non c'è bordo.
+
+**Slot nella ricetta `.b`** (regola; C11b). Slot opzionale `bad_pixel_map`: assente, mappa del prodotto (ingresso `from_node` sul nodo di rilevazione, artefatto `primary`) o mappa esterna dichiarata (percorso e digest). Scelto prima dell'esecuzione come gli altri slot; uno slot assente non entra nella chiave (ADR-16.b §b.11, T-M3C-NODE-01), quindi i nodi `.b` senza mappa non cambiano chiave. La mappa non è un candidato dell'analisi G-CAL e non si esclude: ADR-16.b §b.1 punto 1 resta invariato. Alla creazione del nodo e nel preflight:
+
+- coppia mappa–light: uguaglianza esatta di larghezza, altezza, binning, CFA (pattern e offset), `camera`; `roi_x`, `roi_y`, `readout_mode`, `row_order` se presenti in entrambi. Assente: `metadata_missing`, `calib.bpm_metadata.<campo>`; diverso: `incompatible`, `calib.bpm_mismatch.<campo>`. Un campo richiesto della mappa esterna si può dichiarare nella ricetta (ADR-03, `metadata_source = declared`);
+- stato del decoder: la mappa del prodotto da master con `frame_decoder_states` segue le regole di ADR-16.b §b.7 per i soli campi strutturali (non è una coppia additiva: il nero non si confronta); la mappa esterna ha lo stato di un master esterno. Codici `calib.decoder_state_mixed`, `calib.decoder_state_mismatch.<campo>`, con `role = bad_pixel_map` nel contesto;
+- slot nella ricetta `.a`: `invalid_input`, `calib.param_not_applicable.bad_pixel_map`.
+
+**Marcatura nel light calibrato** (regola; ADR-03.b §b.19). Un pixel con `β = 1` è trattato come un pixel su cui un master usato ha un bit di invalidità: l'uscita ha il bit `master_invalid` (3), campione NaN e varianza NaN (ADR-03, invarianti); i bit di `Q` e `result_nonfinite` non si valutano, come per ogni ingresso invalido (ADR-16.a §7, «Aggiunte di M2.e»); i bit degli ingressi si uniscono come sempre. La mappa non entra nella selezione dei pixel validi per `N` né in altre statistiche della calibrazione. Fatto che ne segue (locale): l'uscita con la mappa è bit-identica a quella senza mappa su ogni pixel con `β = 0`, e differisce solo sui pixel con `β = 1` (T-M3C-BPM-05). Nessuna interpolazione, nessun valore sostitutivo.
+
+**Propagazione** (fatto, con rinvio). Il pixel marcato ha un bit acceso e campione NaN, quindi per ADR-03 ogni operatore a valle ne unisce il bit; lo stack lo scarta secondo C-07 (M3.h, F-STK-02). M3.c prova appartenenza all'insieme degli invalidi, rilettura dal FITS e conteggio in `invalid_pixels` (T-M3C-BPM-05).
+
+### bpm.8 Determinismo
+
+`m̂` e `M̂` si calcolano sull'intera immagine prima dei task; la classificazione è per pixel e non dipende dall'ordine di visita né dalla partizione in righe. Mappa, report e chiave sono bit-identici con 1, 2 e 4 worker e con ogni `tile_rows`; i contatori sono interi, sommati in `finalize`. La marcatura nella calibrazione resta bit-identica secondo C-01.b §8. Nessun seed.
+
+### bpm.9 Fixture, metriche, soglia e gate
+
+Classi di ADR-09.b §b.3. Fixture e oracle scritti da chi non scrive l'operatore, senza codice del prodotto.
+
+- **Sorgenti sintetiche con difetti in posizioni note** (estensione di `FIX-SYN-CAL-08`, scritta in C11a da chi non scrive l'operatore): dark e flat mono e CFA (ogni pattern e offset), larghezza e altezza pari e dispari, valori di base con scarti e difetti diadici scelti perché ogni operazione di §bpm.6 sia esatta; difetti caldi, freddi, morti e ad alta risposta in posizioni interne, sui quattro bordi e nei quattro angoli; pixel con bit di invalidità; una variante non diadica.
+- **Fixture a statistiche fissate** (per il controllo di coerenza S). Per canale: `A = g + 1` pixel di valore `v`, `g + 1` di valore `v − s`, `g + 1` di valore `v + s`, e `g` pixel con rumore gaussiano `v + σZ`. Fatto: con `A > g` la mediana vale `v` qualunque siano i `g` valori rumorosi (nessuno dei due lati supera metà dei valori), e con `2(g + 1) > A + g` la mediana degli scarti vale `s`; quindi `m̂ = v` e `M̂ = s` esatti in ogni realizzazione, e la probabilità che un pixel rumoroso sia marcato è nota: `p_alto = P(σZ > h s)`, `p_basso = P(σZ < −l s)`; per un difetto di ampiezza `D` iniettato nel rumore, `P(D + σZ > h s)`.
+
+Metriche e soglie (campo 9, ADR-09.b §b.4):
+
+| Metrica | Classe | Soglia | Test |
+|---|---|---|---|
+| Mappa, categorie e conteggi su posizioni note; `m̂`, `M̂` per sorgente e canale | E (oracle che riesegue la sequenza di §bpm.1 in aritmetica razionale con l'arrotondamento al più vicino pari di ogni operazione) e B | 0 differenze: ogni operazione è correttamente arrotondata, quindi il valore f64 è funzione degli operandi | T-M3C-BPM-01 |
+| Confini delle soglie | B | Uguaglianza `d = h M̂` non marcata, successore f64 marcato; con `h M̂` non rappresentabile, `d = fl(h M̂)` marcato se e solo se `fl` ha arrotondato per difetto | T-M3C-BPM-02 |
+| Bordi e geometria | B | Classificazione dei pixel di bordo uguale all'oracle; stop con i codici | T-M3C-BPM-03 |
+| Falsi positivi e rilevazione sotto rumore gaussiano | S, controllo di coerenza | Conteggi entro l'intervallo binomiale esatto bilaterale al livello `α/m`, `α = 10⁻³`, `m = 4` | T-M3C-BPM-04 |
+| Marcatura nel light | B | Insieme, bit, NaN e conteggi uguali all'oracle | T-M3C-BPM-05, 06 |
+| Memoria | B | Formula di ADR-06 calcolata a mano | T-M3C-MEM-02, T-M3C-MEM-01 |
+
+Controllo di coerenza S (T-M3C-BPM-04): accompagna la prova di classe E di T-M3C-BPM-01, che verifica la classificazione esatta su ogni realizzazione; non ha potenza dichiarata e non chiude da solo il gate (ADR-09.b §b.3). Margine deterministico: i campioni della fixture sono arrotondati al loro tipo, quindi la soglia effettiva sta in `[h s − δ, h s + δ]` con `δ` l'ulp del campione più grande coinvolto; l'intervallo usa `p` calcolata agli estremi (`p_lo` per il limite inferiore, `p_hi` per il superiore). Quantili: coda normale per bisezione su `std::erfc` con errore relativo ≤ 10⁻¹⁰ e binomiale esatta in `long double` con errore relativo ≤ 10⁻¹⁰, come C-02.b-flat §f.9. Seed, `K`, `g`, `σ`, `s`, `h`, `l`, `D` nel protocollo preregistrato `docs/evidence/M3c-protocollo.md`, versione 2 (unità C1), committato prima della prima misura.
+
+Stop e astensioni: classe B, nessun calcolo della classificazione e nessun artefatto (contatore del `fault_injector`). Costo: prenotazioni del pool secondo ADR-06, «Estensione C-01.b-bpm»; il tempo non ha soglia. Gate: M3.c; F-CAL-04 non si chiude senza i test di §bpm.12.
+
+### bpm.10 Failure mode, warning e provenance
+
+Stop (NC-21: nessuna soglia diversa, nessuna sorgente sostituita, nessuna mappa vuota al posto di una fallita):
+
+| Condizione | Categoria | Codice | Quando |
+|---|---|---|---|
+| Sorgente assente, ruolo non ammesso, due dello stesso ruolo | `invalid_input` | `bpm.no_source`, `bpm.source_role` | nodo |
+| Stato della sorgente `unknown`; altro stato non ammesso | `metadata_missing`; `unsupported` | `bpm.master_state_unknown`; `bpm.source_state` | nodo |
+| Fase, linearità fuori dominio; unità; layout; coverage | come ADR-03.b §b.14; `unsupported` | `op.phase_blocked`, `op.linearity_blocked`; `bpm.unit`; `bpm.plane_layout`; `bpm.coverage_input` | nodo |
+| Campo richiesto assente; differenza fra sorgenti | `metadata_missing`; `incompatible` | `bpm.metadata.<campo>`; `bpm.mismatch.<campo>` | nodo |
+| Decoder misto; campo strutturale diverso | `incompatible` | `bpm.decoder_state_mixed`; `bpm.decoder_state_mismatch.<campo>` | nodo |
+| Soglia assente, non finita, `< 1`; entrambe `disabled`; soglia di sorgente non dichiarata | `invalid_input` | `bpm.param.<nome>`; `bpm.param.<ruolo>_all_disabled`; `bpm.param_not_applicable.<nome>` | nodo |
+| Canale senza pixel validi | `numeric` | `bpm.channel_empty` | job, `prepare` |
+| `M̂ = 0` (per esempio più di metà dei valori validi del canale uguali alla mediana) | `numeric` | `bpm.scale_zero` | job, `prepare` |
+| Somma dei centrali o scarto non finiti | `numeric` | `bpm.statistic_nonfinite` | job, `prepare` |
+| Memoria | `budget` | `sched.job_exceeds_budget` (ADR-06) | piano |
+| Mappa esterna: unità, layout, HDU vietati | vedi §bpm.2 | `bpm.metadata.unit`, `bpm.unit`, `bpm.plane_layout`, `bpm.map_variance`, `bpm.map_coverage` | nodo `.b` e preflight |
+| Mappa: valore diverso da 0 e 1; pixel invalido | `invalid_input` | `bpm.value`; `bpm.map_invalid_pixel` | `prepare` della `.b` |
+| Coppia mappa–light | `metadata_missing`; `incompatible` | `calib.bpm_metadata.<campo>`; `calib.bpm_mismatch.<campo>`, `calib.decoder_state_*` | nodo `.b` e preflight |
+| P-LOST della mappa (§bpm.13, ADR-16.b §b.8): file assente; digest diverso; slot non `current`; nodo assente; artefatto diverso | `io`; `integrity`; `invalid_input`; `graph`; `integrity` | `input.missing`; `input.digest_mismatch`; `calib.bpm_not_current`; `dag.missing_node`; `calib.bpm_artifact_mismatch` | preflight |
+
+Contesto degli stop del job: sorgente, canale, `n_(s,c)`. `M̂ = 0` non si sostituisce con un'altra scala: è un dato che la formulazione non tratta (§bpm.14).
+
+**Report del nodo di rilevazione** (JSON canonico più testo, protocollo atomico di ADR-04): per sorgente ruolo, digest o chiave del nodo, descrittore, `combine_count`; per sorgente e canale `n_(s,c)`, `m̂`, `M̂` (f64), soglie dichiarate, conteggi delle cinque categorie e frazione marcata su `n_(s,c)`; per canale il totale dei pixel con `β = 1` e i pixel marcati da entrambe le sorgenti; ipotesi H-PERS, H-GLOB, H-STAB, limiti H-SEL e «canale tutto anomalo»; avvisi `bpm_single_frame`, `bpm_frame_count_unknown`. Una statistica non rappresentabile segue C-02.a, «Aggiunte di R2».
+
+**Report della calibrazione `.b`** (C11b), voce `bad_pixel_map`: slot (`absent`, `product` con chiave del nodo e digest dell'artefatto, `external` con digest); per canale `map_pixels` (pixel con `β = 1`) e `map_only_pixels` (pixel con `β = 1` senza alcun bit degli ingressi); ipotesi H-STAB. Fatto, dichiarato nel report: `pixels_with_bit.master_invalid` comprende i pixel della mappa, e l'origine si legge solo da questa voce e dalla provenance (ADR-03.b §b.19).
+
+**Provenance.** Del nodo di rilevazione: sorgenti, soglie, `m̂` e `M̂` per sorgente e canale. Della calibrazione: slot della mappa con chiave del nodo o digest.
+
+### bpm.11 Ottimizzazione
+
+Ammesse senza cambiare il contratto: selezione della mediana in tempo lineare al posto dell'ordinamento (il valore della mediana è unico); riuso del buffer della selezione fra sorgenti e canali; classificazione per blocchi di righe; nella calibrazione, lettura della mappa a blocchi e marcatura fusa nel kernel. Nessuna ottimizzazione arrotonda i prodotti delle soglie, cambia l'insieme `V_(s,c)` o l'ordine di §bpm.6.
+
+### bpm.12 Test pianificati
+
+Criteri fissati qui, prima di ogni misura; oracle scritti a mano nel test.
+
+| ID | Unità | Verifica | Criterio |
+|---|---|---|---|
+| T-M3C-BPM-01 | C11a | Rilevazione su sorgenti sintetiche con difetti in posizioni note (§bpm.9): solo dark, solo flat, entrambi; mono e CFA, ogni pattern; soglie con una coda `disabled`; pixel invalidi nella sorgente; variante diadica e non diadica. Artefatto `primary` riletto; report; chiave con stessi ingressi, con ogni soglia, sorgente e versione cambiata una alla volta; 1, 2 e 4 worker e `tile_rows` ∈ {1, 7, altezza} | Mappa, categoria di ogni pixel, conteggi per sorgente, canale e categoria, `m̂` e `M̂` uguali all'oracle con 0 differenze; FITS con `BITPIX = 8`, valori 0 e 1, metadati di §bpm.7 e nessun HDU d'estensione; chiave uguale e diversa come atteso; mappa e report bit-identici fra worker e `tile_rows` |
+| T-M3C-BPM-02 | C11a | Confini e parametri: `d = h M̂` con prodotto rappresentabile (non marcato) e `d` successore f64 (marcato), per le quattro code; `h M̂` non rappresentabile con `fl` per eccesso e per difetto; invarianza per `x ↦ 2x` e `x ↦ x + 2^k` sui casi esatti; soglia `1` (ammessa) e predecessore f64 di 1 (stop); soglia assente, NaN, `+Inf`; entrambe `disabled`; soglia di una sorgente non dichiarata | Esiti binari esatti; mappa invariata sotto le due trasformazioni; codici di §bpm.10, nessun nodo |
+| T-M3C-BPM-03 | C11a | Bordi e geometria: difetti nei quattro angoli e sui quattro bordi, larghezza e altezza dispari, offset CFA `(0,0)`, `(1,0)`, `(0,1)`, `(1,1)`; due sorgenti con larghezza, altezza, binning, CFA, `camera`, `roi_x` diversi uno alla volta; un campo richiesto assente; decoder misto e un campo strutturale diverso | Pixel di bordo classificati come l'oracle con la regola dei pixel interni, nessun `support_incomplete`, mappa della geometria delle sorgenti; `bpm.mismatch.<campo>`, `bpm.metadata.<campo>`, `bpm.decoder_state_mixed`, `bpm.decoder_state_mismatch.<campo>`, nessun nodo |
+| T-M3C-BPM-04 | C11a | (a) Casi degeneri: un canale con tutti i pixel invalidi; più di metà dei pixel di un canale uguali alla mediana; master f64 con valori di modulo `≥ DBL_MAX/2` agli estremi; sorgente `bias`, due dark, stato `unknown`, stato non ammesso, coverage; master con `combine_count` 1 e assente. (b) Fixture a statistiche fissate, `K` realizzazioni: falsi positivi alti e bassi sui `g` pixel rumorosi e rilevazione di difetti di ampiezza `D` sopra e sotto, conteggi `U_alto`, `U_basso`, `R_alto`, `R_basso` | (a) `bpm.channel_empty`, `bpm.scale_zero`, `bpm.statistic_nonfinite` prima dei task con 0 classificazioni e nessun artefatto; codici di nodo di §bpm.10; avvisi `bpm_single_frame`, `bpm_frame_count_unknown`. (b) Ogni conteggio nell'intervallo binomiale esatto bilaterale di `Bin(K·g, p)` al livello `α/m`, `m = 4`, con gli estremi `p_lo`, `p_hi` di §bpm.9; in ogni realizzazione `m̂ = v` e `M̂ = s` esatti |
+| T-M3C-BPM-05 | C11b | Calibrazione `.b` con la mappa del prodotto e con una esterna, mono e CFA, per una ricetta con flat e una con `flat.none`, residenza intera e a blocchi; pixel marcati solo dalla mappa, anche dalla mappa e da un ingresso, e pixel della mappa con `Q` che senza mappa avrebbe acceso un bit di `Q`; stessa ricetta senza mappa | Maschera di uscita = unione esatta dell'oracle; sui pixel marcati bit 3, campione e varianza NaN, nessun bit di `Q` né `result_nonfinite`; su ogni pixel con `β = 0` uscita, varianza e maschera bit-identiche a quelle senza mappa, `N` invariata; FITS scritto e riletto con la stessa maschera; `map_pixels`, `map_only_pixels`, `pixels_with_bit` e `invalid_pixels` uguali all'oracle; mappa esterna con un valore 2, con un NaN, con HDU `VARIANCE`: `bpm.value`, `bpm.map_invalid_pixel`, `bpm.map_variance`, 0 pixel di uscita calcolati |
+| T-M3C-BPM-06 | C11b | Mappa incompatibile col light alla creazione del nodo (ogni campo della coppia uno alla volta; decoder misto e strutturale diverso; slot su ricetta `.a`); dopo la selezione, uno alla volta: file della mappa rimosso, un byte cambiato, nodo della mappa assente, slot non `current`, artefatto diverso | Prima: codici di §bpm.7, nessun nodo. Dopo: codici della tabella di §bpm.13, `predicate = P-LOST`, `prerequisite = bad_pixel_map.<oggetto>`, 0 uscite, 0 nodi nuovi, 0 calcoli, nessuna voce convertita in `omitted` |
+| T-M3C-MEM-02 | C11a | Pianificatore del job della mappa sui casi della tabella di ADR-06, «Estensione C-01.b-bpm»; job reale con budget = minimo − 1, = minimo, worker esplicito oltre il budget | Valori della tabella; minimo − 1: `sched.job_exceeds_budget` con `minimum_feasible_bytes` della formula, prima di ogni prenotazione (picco del pool 0), nessun artefatto; minimo: job completato, mappa bit-identica a quella con budget ampio |
+
+Estesi: T-M3C-MEM-01 (C11b) con lo slot della mappa nel piano della calibrazione `.b`, residenza intera e a blocchi, criterio di ADR-06; T-M3A-C01-09 (C11b) con la marcatura: i pixel della mappa entrano nell'insieme dei pixel invalidi e nei conteggi per bit dell'oracle. Riesecuzioni: T-M3C-NODE-01 (slot assente fuori dalla chiave), T-M3A-CAL-05 (righe nuove di P-LOST in T-M3C-BPM-06). La voce del registro del job della mappa entra nella suite di conformità di BASE §3 (T-M3BASE-01…22), senza un ID nuovo.
+
+### bpm.13 Modifiche ad altri contratti
+
+Scritte in questa unità: ADR-03.b §b.19 (origine estesa di `master_invalid`); ADR-06, «Estensione C-01.b-bpm» (piano del job della mappa e slot della mappa nel piano della calibrazione `.b`); ADR-09.b §b.2 e §b.4 (riga della formulazione e criteri). Dichiarate qui e applicate con la fusione delle unità, come C-02.b-flat §f.13:
+
+1. **C-01.b, elenco «Fuori da C-01.b»** (introduzione): la voce «bad pixel map (F-CAL-04, M3.c)» è sostituita da questa estensione.
+2. **C-01.b §7**, «Maschere»: si aggiunge la marcatura di §bpm.7; «Bordi» resta valido.
+3. **C-01.b §10**, «Report»: voce `bad_pixel_map` di §bpm.10.
+4. **ADR-16.b, «Fuori da ADR-16.b»**: la voce «bad pixel map (F-CAL-04)» è sostituita da questa estensione.
+5. **ADR-16.b §b.1**: la ricetta selezionata può avere lo slot `bad_pixel_map`; l'analisi non lo legge.
+6. **ADR-16.b §b.8**, righe aggiunte alla tabella di P-LOST, con `prerequisite = bad_pixel_map.<oggetto>`:
+
+   | Prerequisito | Stop |
+   |---|---|
+   | File della mappa assente o illeggibile | `io` (ADR-05) |
+   | Digest o dimensione della mappa diversi | `integrity` (ADR-05) |
+   | Mappa del prodotto: slot non `current`, nodo assente, artefatto diverso | `calib.bpm_not_current`, `dag.missing_node`, `calib.bpm_artifact_mismatch` |
+   | Coppia mappa–light non più compatibile | `calib.bpm_mismatch.<campo>`, `calib.bpm_metadata.<campo>`, `calib.decoder_state_*` |
+
+7. **ADR-16.b §b.11**: slot `bad_pixel_map` aggiunto, opzionale; assente non entra nella chiave.
+8. **ADR-16.a, «Aggiunte di R2»**: le regole dell'ingresso dal nodo del master valgono anche per le sorgenti del nodo di rilevazione.
+9. **Protocollo C1**: versione 2 con i parametri di T-M3C-BPM-04 (§bpm.9).
+
+Non cambiano: `bit_names`, `reserved_mask`, lettori e scrittori FITS, report della calibrazione `.a` e del master, T-M3A-TYP-08, `calibration_algorithm_version` e `master_algorithm_version` (L3, 3B).
+
+### bpm.14 Limiti dichiarati
+
+- Soglia globale per canale (H-GLOB): un gradiente o una struttura dell'illuminazione più ampia della soglia è marcata come anomala; la rilevazione locale è fuori (F-CAL-07).
+- Un evento transitorio nella sorgente può essere marcato (H-PERS, §13.6); il prodotto non distingue un pixel caldo da un raggio cosmico.
+- `M̂ = 0` ferma il job: un canale in cui più di metà dei pixel validi ha lo stesso valore (dati quantizzati a basso rumore) non ha una scala per questa formulazione.
+- Un canale uniformemente anomalo non si rileva (fatto 2).
+- La selezione dipendente dal master usato nella stessa catena (H-SEL) non è valutata.
+- La mappa non porta l'origine nei bit: nella maschera un pixel della mappa e un pixel reso invalido da un master hanno lo stesso bit (ADR-03.b §b.19).
+- Il controllo di coerenza S vale sulla fixture a statistiche fissate; sui dati reali le probabilità di §bpm.9 sono una lettura sotto ipotesi gaussiana (fatto 3), non una garanzia.
+- I riferimenti di §bpm.5 non sono riletti in questa unità. Nessun test è eseguito.
