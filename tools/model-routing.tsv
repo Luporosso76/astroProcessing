@@ -1,4 +1,4 @@
-# Modello per unità e ruolo (fonte: plans/M3a.md e plans/M3b.md, tabelle «Modelli per unità»; AGENTS.md, «Delega e review»).
+# Modello per unità e ruolo (fonte: plans/M3a.md, plans/M3b.md e plans/M3c.md, tabelle «Modelli per unità»; AGENTS.md, «Delega e review»).
 # Colonne: unità, modello dei test, modello del codice. I ruoli arb-tests e arb-code seguono tests e code.
 # Ruoli senza unità: mech (passi meccanici: lanciare script, mutazioni, rinomine, record) = haiku;
 # infra (lavoro ordinario fuori dalle verità: strumenti, librerie, indagini) = sonnet; review = opus.
@@ -29,3 +29,20 @@ B15a	opus	opus
 B15	opus	opus
 B16	sonnet	sonnet
 B17	sonnet	sonnet
+C0b	opus	opus
+C2a	opus	opus
+C2b	opus	opus
+C3	sonnet	sonnet
+C4	opus	opus
+C4v	sonnet	sonnet
+C5	opus	opus
+C6	opus	opus
+C7	sonnet	sonnet
+C8	sonnet	sonnet
+C9r	sonnet	sonnet
+C9	opus	opus
+C10	opus	opus
+C11a	opus	opus
+C11b	sonnet	sonnet
+C12	sonnet	sonnet
+C13	sonnet	sonnet
