@@ -433,6 +433,25 @@ def read(rel):
         sys.exit(f"m3h_conti: impossibile leggere {rel}: {exc}")
 
 
+def section(text, title, rel, errors):
+    """Il corpo della sezione che inizia con la riga `title` fino al titolo successivo di pari livello o superiore; errore se manca o compare più volte."""
+    lines = text.splitlines()
+    level = len(title) - len(title.lstrip("#"))
+    starts = [i for i, ln in enumerate(lines) if ln.startswith(title)]
+    if len(starts) != 1:
+        errors.append(f"{rel}: la sezione «{title}» compare {len(starts)} volte invece di 1")
+        return None
+    end = len(lines)
+    fence = False
+    for i in range(starts[0] + 1, len(lines)):
+        if lines[i].startswith("```"):
+            fence = not fence
+        elif not fence and re.match(rf"^#{{1,{level}}} ", lines[i]):
+            end = i
+            break
+    return "\n".join(lines[starts[0]:end])
+
+
 def lines_starting(text, prefix):
     return [ln for ln in text.splitlines() if ln.startswith(prefix)]
 
@@ -562,10 +581,9 @@ def check_c07(errors, st):
 
 def check_adr06(errors, m):
     text = read(ADR06)
-    if SECTION not in text:
-        errors.append(f"{ADR06}: manca «{SECTION}»")
+    sec = section(text, SECTION, ADR06, errors)
+    if sec is None:
         return
-    sec = text[text.index(SECTION):]
     simboli = unique_line(errors, ADR06, sec, "Simboli:")
     if simboli:
         for needle in (f"`Q_r = {Q_R}`", "`F_t = 2^14`",
@@ -709,11 +727,7 @@ def check_plan_matrix_tsv(errors, c07_text):
     plan_text = read(PLAN)
     tests_c07 = re.findall(r"^\| (T-[A-Z0-9-]+) \| H", c07_text[c07_text.index("## 12. Test pianificati"):], re.M)
     matrix = read(MATRIX)
-    if "## M3.h: ID di lavoro di C-07" not in matrix:
-        errors.append(f"{MATRIX}: manca la sezione M3.h")
-        msec = ""
-    else:
-        msec = matrix[matrix.index("## M3.h: ID di lavoro di C-07"):]
+    msec = section(matrix, "## M3.h: ID di lavoro di C-07", MATRIX, errors) or ""
     for tid in tests_c07:
         if tid.startswith("T-M3C-VAR"):
             continue

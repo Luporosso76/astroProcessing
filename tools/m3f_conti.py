@@ -264,6 +264,25 @@ def table_expect(mem):
     return exp
 
 
+def section(text, title, rel, errors):
+    """Il corpo della sezione che inizia con la riga `title` fino al titolo successivo di pari livello o superiore; errore se manca o compare più volte."""
+    lines = text.splitlines()
+    level = len(title) - len(title.lstrip("#"))
+    starts = [i for i, ln in enumerate(lines) if ln.startswith(title)]
+    if len(starts) != 1:
+        errors.append(f"{rel}: la sezione «{title}» compare {len(starts)} volte invece di 1")
+        return None
+    end = len(lines)
+    fence = False
+    for i in range(starts[0] + 1, len(lines)):
+        if lines[i].startswith("```"):
+            fence = not fence
+        elif not fence and re.match(rf"^#{{1,{level}}} ", lines[i]):
+            end = i
+            break
+    return "\n".join(lines[starts[0]:end])
+
+
 def lines_with(text, marker):
     return [ln for ln in text.splitlines() if marker in ln]
 
@@ -320,10 +339,9 @@ def check(stats, mem, root):
     for rel in (LACUNE, ADR06):
         with open(os.path.join(root, rel), encoding="utf-8") as f:
             texts[rel] = f.read()
-    if SECTION not in texts[ADR06]:
-        errors.append(f"{ADR06}: manca «{SECTION}»")
+    sec = section(texts[ADR06], SECTION, ADR06, errors)
+    if sec is None:
         return errors
-    sec = texts[ADR06][texts[ADR06].index(SECTION):]
     for rel, marker, needle in line_needles(stats):
         hits = lines_with(texts[rel], marker)
         if len(hits) != 1:

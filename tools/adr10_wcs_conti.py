@@ -248,6 +248,25 @@ def read(rel):
         sys.exit(f"adr10_wcs_conti: impossibile leggere {rel}: {exc}")
 
 
+def section(text, title, rel, errors):
+    """Il corpo della sezione che inizia con la riga `title` fino al titolo successivo di pari livello o superiore; errore se manca o compare più volte."""
+    lines = text.splitlines()
+    level = len(title) - len(title.lstrip("#"))
+    starts = [i for i, ln in enumerate(lines) if ln.startswith(title)]
+    if len(starts) != 1:
+        errors.append(f"{rel}: la sezione «{title}» compare {len(starts)} volte invece di 1")
+        return None
+    end = len(lines)
+    fence = False
+    for i in range(starts[0] + 1, len(lines)):
+        if lines[i].startswith("```"):
+            fence = not fence
+        elif not fence and re.match(rf"^#{{1,{level}}} ", lines[i]):
+            end = i
+            break
+    return "\n".join(lines[starts[0]:end])
+
+
 def table_rows(text, first_cell_re):
     rows = {}
     for ln in text.splitlines():
@@ -272,7 +291,9 @@ def expect_cell(errors, rows, key, col, want, where):
 
 def check_all(m):
     errors = []
-    text = read(ADR10)
+    text = section(read(ADR10), "## Parte WCS (ADR-10.w)", ADR10, errors)
+    if text is None:
+        return errors
     rows = table_rows(text, r"[A-Za-z][A-Za-z0-9_-]*")
     for terms, where in ((m["fwd"], "bound diretto"), (m["inv"], "bound inverso"), (m["met"], "scarto"),
                          (m["ld"], "oracolo LD")):

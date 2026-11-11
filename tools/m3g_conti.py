@@ -185,6 +185,25 @@ def read(rel):
         sys.exit(f"m3g_conti: impossibile leggere {rel}: {exc}")
 
 
+def section(text, title, rel, errors):
+    """Il corpo della sezione che inizia con la riga `title` fino al titolo successivo di pari livello o superiore; errore se manca o compare più volte."""
+    lines = text.splitlines()
+    level = len(title) - len(title.lstrip("#"))
+    starts = [i for i, ln in enumerate(lines) if ln.startswith(title)]
+    if len(starts) != 1:
+        errors.append(f"{rel}: la sezione «{title}» compare {len(starts)} volte invece di 1")
+        return None
+    end = len(lines)
+    fence = False
+    for i in range(starts[0] + 1, len(lines)):
+        if lines[i].startswith("```"):
+            fence = not fence
+        elif not fence and re.match(rf"^#{{1,{level}}} ", lines[i]):
+            end = i
+            break
+    return "\n".join(lines[starts[0]:end])
+
+
 def lines_starting(text, prefix):
     return [ln for ln in text.splitlines() if ln.startswith(prefix)]
 
@@ -224,10 +243,9 @@ def table_rows(text, first_cell_re):
 
 def check_adr06(errors, m):
     text = read(ADR06)
-    if SECTION not in text:
-        errors.append(f"{ADR06}: manca «{SECTION}»")
+    sec = section(text, SECTION, ADR06, errors)
+    if sec is None:
         return
-    sec = text[text.index(SECTION):]
     b, o, mp = m["base"], m["mono"], m["multi"]
     simboli = unique_line(errors, ADR06, sec, "Simboli:")
     if simboli:
@@ -339,8 +357,9 @@ def check_adr03(errors):
             errors.append(f"{ADR03}: §b.14, riga `{name}`: {got[name]} invece di {cells}")
     if len(got) != len(expected):
         errors.append(f"{ADR03}: §b.14, righe della tabella {len(got)} invece di {len(expected)}")
-    if "`prestacked` non è ammessa in nessuna delle cinque righe." not in text:
-        errors.append(f"{ADR03}: §b.14, manca «prestacked non è ammessa in nessuna delle cinque righe»")
+    # La riga `stack` (M3.h, H0, decisione L9 A) porta la tabella a sei righe; le cinque di M3.g restano controllate sopra.
+    if "`prestacked` non è ammessa in nessuna delle sei righe." not in text:
+        errors.append(f"{ADR03}: §b.14, manca «prestacked non è ammessa in nessuna delle sei righe»")
     if "`resample.input_coverage`" not in text or "sulla presenza del campo `coverage`" not in text:
         errors.append(f"{ADR03}: §b.14, regola dell'ingresso con coverage presente assente")
     for needle in ("`op.phase_blocked`", "`op.linearity_blocked`", "### b.20 Grandezza conservata", "`ASTRCONS`", "`ASTRWCSS`",
@@ -498,10 +517,9 @@ def check_plan_matrix_tsv(errors, lacune_text):
     plan_text = read(PLAN)
     tests = plan_test_rows(plan_text)
     matrix = read(MATRIX)
-    if "## M3.g: ID di lavoro di C-06 e ADR-10" not in matrix:
-        errors.append(f"{MATRIX}: manca la sezione M3.g")
+    msec = section(matrix, "## M3.g: ID di lavoro di C-06 e ADR-10", MATRIX, errors)
+    if msec is None:
         return
-    msec = matrix[matrix.index("## M3.g: ID di lavoro di C-06 e ADR-10"):]
     mrows = {}
     for ln in msec.splitlines():
         mm = re.match(r"^\| (T-M3G-[A-Z0-9-]+) \| (.*) \| ([^|]+) \| ([^|]+) \| ([^|]+) \|$", ln)
