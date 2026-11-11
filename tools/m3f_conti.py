@@ -7,7 +7,7 @@ diagnosi su stderr e uscita non nulla.
 
 Ogni numero che i testi citano è cercato nei documenti nella forma scritta (virgola decimale, spazi nelle migliaia),
 generata dal valore calcolato. Documenti che citano i numeri: docs/decisions/M3f-lacune.md (L4, L6), docs/contracts/ADR-06-budget-scheduler.md
-(Estensione M3.f). Ogni costante del modello di memoria è un limite, non una misura: la conferma l'unità che la usa.
+(Estensione M3.f), docs/contracts/C-05-registrazione.md (numeri marcati «(V)»). Ogni costante del modello di memoria è un limite, non una misura: la conferma l'unità che la usa.
 """
 
 import math
@@ -128,6 +128,7 @@ Q_TRI = 96        # triangolo con indici dei vertici, invarianti, segno, tollera
 Q_PAIR = 16       # coppia di triangoli (due indici, permutazione dei vertici)
 H_N = 3           # ipotesi tenute: migliore, migliore distinta, corrente
 Q_MATCH = 8       # corrispondenza (due indici u32)
+Q_CAND = 16       # candidata del consenso (d2 f64, due indici u32; C-05 §6.3.4)
 Q_OUT = 512       # byte di JSON canonico di report per corrispondenza
 O_0 = 2**20       # documenti fissi
 MARGIN = 2**20    # margine M come in R3.1
@@ -145,10 +146,11 @@ def plan(k, pairs_max, p, bytes_ref, bytes_frame):
     hyp = H_N * (8 * (p + p * p) + Q_MATCH * k)
     sets = 2 * k * Q_MATCH
     fit = 8 * k * (4 * p + 10)
+    cand = k * k * Q_CAND
     out = k * Q_OUT + O_0
-    shared = r_in + stars + sel + tri + pair + hyp + sets + fit + out + MARGIN
+    shared = r_in + stars + sel + tri + pair + hyp + sets + fit + cand + out + MARGIN
     return {"r_in": r_in, "stars": stars, "sel": sel, "tri": tri, "pair": pair, "hyp": hyp, "sets": sets,
-            "fit": fit, "out": out, "c3": c3, "s_min": shared}
+            "fit": fit, "cand": cand, "out": out, "c3": c3, "s_min": shared}
 
 
 CASES = [
@@ -229,19 +231,20 @@ EXPECT_STATS = {
 }
 
 LACUNE = "docs/decisions/M3f-lacune.md"
+C05 = "docs/contracts/C-05-registrazione.md"
 ADR06 = "docs/contracts/ADR-06-budget-scheduler.md"
 SECTION = "## Estensione M3.f"
 
 # Termini del piano di memoria citati nel testo di ADR-06: caso -> (inizio della riga che li dichiara, termini).
 CITED_TERMS = {
     "fa": ("Calcolata con", [("R_in", "r_in"), ("STARS", "stars"), ("SEL", "sel"), ("C3", "c3"), ("TRI", "tri"),
-                             ("PAIR", "pair"), ("HYP", "hyp"), ("SETS", "sets"), ("FIT", "fit"), ("OUT", "out"),
-                             ("S_min", "s_min")]),
+                             ("PAIR", "pair"), ("HYP", "hyp"), ("SETS", "sets"), ("FIT", "fit"), ("CAND", "cand"),
+                             ("OUT", "out"), ("S_min", "s_min")]),
     "fc": ("- `K` = 200:", [("C3", "c3"), ("TRI", "tri"), ("SEL", "sel"), ("HYP", "hyp"), ("SETS", "sets"),
-                            ("FIT", "fit"), ("OUT", "out"), ("S_min", "s_min")]),
+                            ("FIT", "fit"), ("CAND", "cand"), ("OUT", "out"), ("S_min", "s_min")]),
     "fe": ("- `p` = 2", [("HYP", "hyp"), ("FIT", "fit"), ("S_min", "s_min")]),
     "fg": ("- `K` = 30,", [("R_in", "r_in"), ("STARS", "stars"), ("C3", "c3"), ("TRI", "tri"), ("PAIR", "pair"),
-                           ("S_min", "s_min")]),
+                           ("CAND", "cand"), ("S_min", "s_min")]),
 }
 
 BUDGET_WIDE = 209715200
@@ -310,7 +313,7 @@ def check(stats, mem, root):
         errors.append(f"R per campo {R_FIELD} non basta: minimo {stats['r_for_b']}, U3 {stats[('u3', R_FIELD)]}")
     if not 0.071 <= stats[("hoeffding", 3000)] <= 0.073:
         errors.append(f"Hoeffding K=3000: calcolato {stats[('hoeffding', 3000)]}")
-    written = [83886080, 2621440, 19200, 31046400, 16777216, 3408, 1600, 27200, 1099776, 1048576]
+    written = [83886080, 2621440, 19200, 31046400, 16777216, 3408, 1600, 27200, 160000, 1099776, 1048576]
     if sum(written) != mem["fa"]["s_min"]:
         errors.append(f"somma dei termini scritti per fa: {sum(written)} invece di {mem['fa']['s_min']}")
     texts = {}
@@ -358,6 +361,103 @@ def check(stats, mem, root):
     return errors
 
 
+# Ricetta di riferimento R-REF di C-05 §9.2 (valori usati nei conti dei numeri «(V)»).
+RREF = {"K": 30, "k_min": 8, "rho": Fr(3, 4), "t": Fr(11, 2), "beta_r": Fr(1, 10**6), "delta": Fr(1, 2),
+        "eps_t": Fr(1, 10**4), "eps_h": Fr(1, 1000), "pairs_max": 2**16, "d2": 300, "s2_max": 4, "p_c": 6}
+
+
+def splitmix64(seed, n):
+    mask = 2**64 - 1
+    s, out = seed, []
+    for _ in range(n):
+        s = (s + 0x9E3779B97F4A7C15) & mask
+        z = s
+        z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & mask
+        z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & mask
+        out.append(z ^ (z >> 31))
+    return out
+
+
+def f_tail(d1, d2, f):
+    """P(F(d1, d2) > f) in razionali, d1 e d2 pari: somma binomiale chiusa (C-05 §6.5)."""
+    a, b = d1 // 2, d2 // 2
+    x = Fr(d1) * f / (d2 + d1 * f)
+    return sum((math.comb(a + b - 1, j) * x**j * (1 - x) ** (a + b - 1 - j) for j in range(a)), Fr(0))
+
+
+def dec(x, digits):
+    return f"{x:.{digits}f}".replace(".", ",")
+
+
+def c05_numbers():
+    """(numero calcolato, ago come appare nel contratto): ogni ago deve comparire una volta sola in C-05."""
+    k_max = 3
+    while math.comb(k_max + 1, 3) <= 2**32 - 1:
+        k_max += 1
+    q = 2 * math.log(3 / float(RREF["eps_t"]))
+    words = splitmix64(0, 3)
+    k_rho = -((-RREF["rho"] * RREF["k_min"]).numerator // (RREF["rho"] * RREF["k_min"]).denominator)
+    n_star = n_iterations(RREF["pairs_max"], k_rho, RREF["delta"], RREF["beta_r"])
+    ratio = math.log(float(RREF["beta_r"])) / math.log1p(-float((1 - RREF["delta"]) * math.comb(k_rho, 3)) / RREF["pairs_max"])
+    pi_a = 2 * (RREF["beta_r"] + RREF["eps_t"] / RREF["delta"] + RREF["eps_h"])
+    f_q = 10 * (0.05 ** -0.1 - 1)
+    chi6 = math.exp(-25) * (1 + 25 + 312.5)
+    e1 = RREF["K"] * math.exp(-float(RREF["t"]) ** 2 / 2)
+    mem = memory()
+    nu_min = 2 * k_rho - RREF["p_c"]
+    factor = (1 + 1 / RREF["rho"]) * RREF["p_c"]
+    d2_tail = f_tail(RREF["p_c"], nu_min, Fr(RREF["d2"]) / factor)
+    t2_eff = RREF["s2_max"] * RREF["t"] ** 2
+    n_poly = 24
+    needles = [
+        f"`3 ≤ K ≤ {k_max}`",
+        f"C({k_max},3) = {math.comb(k_max, 3)} (V)",
+        f"`q_t` = {dec(q, 4)}, `√q_t` = {dec(math.sqrt(q), 4)} (V)",
+        "le prime tre parole sono " + ", ".join(f"`0x{w:016x}`" for w in words),
+        "`τ = " + str(2**64 % 3) + "` per `M = 3`, `τ = " + str(2**64 % 65536) + "` per `M = 65536`, `τ = "
+        + str(2**64 % 1000) + "` per `M = 1000`",
+        f"`N*` = {n_star} (V)",
+        f"`= {int(pi_a * 10**6)}/10⁶` (V)",
+        f"= {dec(f_q, 4)}.",
+        f"= {sci(chi6, 5)}.",
+        f"= {sci(e1, 5)};",
+        f"(`k_ρ` = {k_rho}, V)",
+        f"`S_min` = {fmt(mem['fa']['s_min'])}.",
+        f"`q_s` = {dec(RREF['s2_max'] * q, 4)} (V)",
+        f"`s2_max · t²` = {t2_eff}, V",
+        f"{n_poly * math.comb(n_poly, 3)} per `n` = {n_poly} (V)",
+        f"`ν_min = 2k_ρ − p_c` = {nu_min}",
+        f"`ν ≥ 2k_min − p_c` = {2 * RREF['k_min'] - RREF['p_c']}",
+        f"`P({factor}·F({RREF['p_c']}, {nu_min}) > {RREF['d2']})` = {sci(float(d2_tail), 5)} (V)",
+    ]
+    errors = []
+    if k_max != 2954:
+        errors.append(f"K massimo {k_max} invece di 2954")
+    if abs(ratio - round(ratio)) < 1e-6:
+        errors.append(f"N* vicino a un intero ({ratio}): il conto in virgola mobile non decide")
+    if pi_a * 10**6 != int(pi_a * 10**6):
+        errors.append("pi_A non intero in milionesimi")
+    if d2_tail > Fr(1, 1000):
+        errors.append(f"distinct_d2: coda {float(d2_tail)} oltre 1e-3")
+    if t2_eff.denominator != 1:
+        errors.append("s2_max t^2 non intero")
+    if f_tail(2, 20, Fr(34928, 10000)) <= Fr(5, 100) or f_tail(2, 20, Fr(34929, 10000)) > Fr(5, 100):
+        errors.append("quantile 0,95 di F(2, 20) non fra 3,4928 e 3,4929")
+    if k_rho != 6:
+        errors.append(f"k_rho {k_rho} invece di 6")
+    return needles, errors
+
+
+def check_c05(root):
+    needles, errors = c05_numbers()
+    with open(os.path.join(root, C05), encoding="utf-8") as f:
+        text = f.read()
+    for nd in needles:
+        if text.count(nd) != 1:
+            errors.append(f"{C05}: «{nd}» compare {text.count(nd)} volte invece di 1")
+    return errors
+
+
 def main(argv):
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     stats = statistics()
@@ -366,7 +466,7 @@ def main(argv):
         print(line)
     if "--print" in argv:
         return
-    errors = check(stats, mem, root)
+    errors = check(stats, mem, root) + check_c05(root)
     if errors:
         sys.exit("m3f_conti:\n" + "\n".join(errors))
     print("m3f_conti: tutti i valori coincidono")
