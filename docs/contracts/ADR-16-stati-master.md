@@ -157,6 +157,7 @@ Unità R2 di `plans/M2-residui.md`. Il master del prodotto è il nodo `master.co
 - **Report.** `master_state` riporta anche `rejection`, `variance_estimator` e `master_node_key`, quando presenti; le ipotesi sui piani empirici sono in [ADR-17](ADR-17-varianza.md#aggiunte-di-r2-varianza-dei-master-del-prodotto).
 - **§7, `Var(Q)` non rappresentabile.** Il calcolo non ha un ramo `q_unreliable` per una `Var(Q)` non finita: `add_ok` e `div_ok` la marcano prima `result_nonfinite`, e un ramo successivo sarebbe irraggiungibile. Lo verifica `CalibM2E.T_M2E_04_var_q_overflow_is_result_nonfinite_not_q_unreliable`, con overflow del quoziente `Var(Fc)/N²` su un solo pixel e somma `Var(F) + Var(DF)` subnormale. L'overflow della somma su un pixel valido per `N` non arriva al pixel: lo ferma prima il preflight della stima di `N` (`calib.variance_overflow`, T-M2E-29).
 - **Riesecuzioni sui master del prodotto.** Sono pertinenti i test che dipendono dall'origine del master: T-M2E-12 e T-M2E-16 (report e determinismo sulla pipeline frame → master → light calibrato), T-M2E-11 (artefatto del master diverso dal file letto), T-M2E-13 (T-M2R2-09), T-M2E-20 e T-M2E-21 ([ADR-17](ADR-17-varianza.md#aggiunte-di-r2-varianza-dei-master-del-prodotto)). Gli altri T-M2E verificano la calibrazione a master dato e non dipendono dalla sua origine: si rieseguono invariati.
+- **Sorgenti del nodo di rilevazione della bad pixel map** (C-01.b-bpm §bpm.13 punto 8): le regole dell'ingresso dal nodo del master valgono anche per le sorgenti del nodo di rilevazione.
 
 ## Fuori da M2
 
@@ -172,6 +173,8 @@ Fuori da ADR-16.b: dark scalato `L − B − α(D − B)` (F-CAL-05, P1, M6.f); 
 
 Testo emendato (L2 di M3.c, decisione del coordinatore dell'11 novembre 2026, `docs/decisions/M3c-lacune.md`): la regione di normalizzazione del flat esce da questo elenco ed entra in ADR-16.b, §b.15.
 
+Testo emendato (C-01.b-bpm, §bpm.13 punto 4): la bad pixel map (F-CAL-04) esce da questo elenco; la regola è nell'estensione [C-01.b-bpm](C-01-calibrazione-light.md#estensione-c-01b-bpm-bad-pixel-map-f-cal-04-m3c).
+
 ### b.1 Analisi, selezione, esecuzione
 
 Regola (§9.1 riga 1206, §9.5, D.5 riga 3571). La calibrazione ha tre fasi distinte, e solo la prima può escludere un master.
@@ -181,6 +184,8 @@ Regola (§9.1 riga 1206, §9.5, D.5 riga 3571). La calibrazione ha tre fasi dist
 3. **Esecuzione.** Il preflight riesegue sul nodo gli stessi controlli dell'analisi. Ogni differenza è P-LOST (§b.8): stop del ramo, nessuna correzione diversa, nessuna omissione attivata.
 
 La ricetta è sempre esplicita: il default è una proposta dell'analisi, scritta per intero nel nodo come una scelta esperta. Il report registra se la ricetta scelta coincide con il default. Le ricette proposte dall'Advisor (F-ANA-04.a) seguono le stesse tre fasi.
+
+Testo emendato (C-01.b-bpm, §bpm.13 punto 5): la ricetta selezionata può avere lo slot `bad_pixel_map` (§b.11); l'analisi non lo legge.
 
 ### b.2 Stati accettati in M3
 
@@ -323,6 +328,11 @@ Regola (§9.1 riga 1206, §9.5, D.5 riga 3601, archi 4397 e 4411). Dopo la selez
 | Descrittore derivato diverso da quello della ricetta | `calib.descriptor_mismatch` (R2) |
 | Stato o identità del decoder diversi alla nuova decodifica | `calib.decoder_state_changed`, `master.decoder_state_changed` |
 | Decodifica RAW fallita | codice di ADR-08.b §2.5 |
+| File della mappa assente o illeggibile | `io` (ADR-05) |
+| Digest o dimensione della mappa diversi | `integrity` (ADR-05; codici del confine degli ingressi di BASE §2.5: `input.digest_mismatch`, `input.size_changed`, `input.geometry_changed`, `input.header_changed`, `input.modified`, e `input.consumed_digest` nella residenza a blocchi) |
+| Mappa del prodotto: slot non `current`, nodo assente, artefatto diverso | `calib.bpm_not_current`, `dag.missing_node`, `calib.bpm_artifact_mismatch` |
+
+Le ultime tre righe sono della bad pixel map (C-01.b-bpm §bpm.10, §bpm.13 punto 6), con `prerequisite = bad_pixel_map.<oggetto>`. La coppia mappa–light non ha una riga: dopo la selezione mappa e light sono fissati dal digest e i campi dichiarati dalla chiave del nodo, quindi la coppia cambia solo con un file cambiato, che la lettura verificata ferma prima con la riga del digest (BASE §2.5), o con uno stato o un'identità del decoder del light RAW cambiati alla nuova decodifica, che ferma prima la riga `calib.decoder_state_changed` (ADR-16.b §b.8). Nel preflight il controllo della coppia (C-01.b-bpm §bpm.7) legge i campi dalla lettura verificata, quindi non dà un esito diverso da quello della creazione del nodo senza uno di questi due stop.
 
 Ogni stop di questa tabella porta nel contesto `predicate = P-LOST` e `prerequisite = <ingresso>.<oggetto>`. Effetti, verificati da T-M3A-CAL-05: nessuna uscita; nessun altro nodo creato o eseguito; nessuna voce del ledger convertita in `omitted`; il report d'errore riporta intatta la ricetta selezionata. Una nuova ricetta dopo lo stop è un nuovo nodo creato dall'utente, non un resume (§9.7 riga 1300). Resume: quello di ADR-06 e ADR-04 (R3, R4), con ricetta identica; difforme, `resume_mismatch`. Uno stop numerico o di budget è G-STOP ma non P-LOST.
 
@@ -351,6 +361,7 @@ Una ricetta fuori dall'insieme di §b.5 si ferma prima del calcolo, senza nodo:
 - Compatibilità estesa da §b.3 e §b.7; `offset_adu` non si confronta fra ingressi con stato del decoder.
 - Fase degli ingressi secondo §b.2 al posto di «tutti `raw`» (ADR-03, tabella delle operazioni, riga `calibrate`).
 - `combine_method`, `rejection`, `variance_estimator` del master del prodotto: valori di C-02.b; la regola R2 «`mean`, `none`, `empirical`» resta per la ricetta `.a`.
+- Slot `bad_pixel_map` aggiunto, opzionale (C-01.b-bpm §bpm.7, §bpm.13 punto 7); assente non entra nella chiave.
 
 Testo emendato (L1 di M3.c, decisione del coordinatore dell'11 novembre 2026, `docs/decisions/M3c-lacune.md`): le modifiche di questo paragrafo valgono per la ricetta `.b`, che è un operatore nuovo con kernel proprio nell'ordine di ADR-17.b §b.2 e §b.10, e non per la ricetta `.a`. La ricetta `.a` resta quella di ADR-16.a, con kernel e nodo propri: quattro slot obbligatori, nessuno slot `bias`, stop `calib.master_state_m2` per gli stati che non accetta, compatibilità e fase degli ingressi di ADR-16.a. Unica modifica della `.a`: la sua uscita porta `variance_scope = independent` e la keyword `ASTRVSCP` (ADR-03.b §b.4), con `calibration_algorithm_version` aumentata da 1 a 2: `algorithm_version` è nel `node_key` (ADR-05, «Nodo»), quindi la chiave cambia e i nodi `.a` esistenti diventano `stale`, perché altrimenti cambierebbero i byte dell'artefatto sotto la stessa chiave; campioni, varianza e maschera restano quelli di prima (unità C4v di `plans/M3c.md`).
 

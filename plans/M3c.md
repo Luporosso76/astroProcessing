@@ -234,17 +234,17 @@ Test: T-M3C-VAR-02 (`B` in entrambe le catene, quattro coppie, `C/N` ∈ {1/2, 1
 
 Dopo C0b (contratto, marcatura e piano di memoria del job della mappa in ADR-06) e il Gate M3.b. Non usa la ricetta di C3: è un operatore proprio. Contenuto fissato dal contratto di C0b; qui la forma raccomandata in L3.
 
-ID: F-CAL-04 (rilevazione, bordi); estensione C-01.b-bpm; ADR-09.b (riga nuova); ADR-06 (piano del job della mappa, C0b).
+ID: F-CAL-04 (rilevazione, bordi); estensione C-01.b-bpm (§bpm.1…§bpm.10); ADR-09.b §b.2 (riga c) e §b.4 (riga C-01.b-bpm), D-09.b; ADR-06, «Estensione C-01.b-bpm» (piano del job della mappa).
 Fa: operatore che produce la mappa come artefatto di un nodo dai master (o import di una mappa esterna dichiarata, secondo L3); soglie senza default; esito per pixel e conteggi nel report; regola dei bordi del contratto; pianificatore del job col modello di C0b; voce del registro e suite di conformità.
-Test: T-M3C-BPM-01…04 (ID e criteri fissati da C0b): posizioni note esatte, confini delle soglie, regola dei bordi, stop su soglia assente e geometria incompatibile; falsi positivi con intervallo binomiale se la formulazione è statistica (protocollo C1 v2); T-M3C-MEM-02 (job della mappa: minimo − 1 → stop prima di ogni prenotazione; minimo → termina).
+Test (criteri in C-01.b-bpm §bpm.12 e in ADR-06, «Estensione C-01.b-bpm»): T-M3C-BPM-01 (rilevazione su posizioni note: mappa, categorie, conteggi, `m̂` e `M̂` con 0 differenze dall'oracle, classe E con tolleranza 0; artefatto `primary` FITS `BITPIX = 8` riletto; chiave; bit-identità con 1, 2, 4 worker e `tile_rows` ∈ {1, 7, altezza}); T-M3C-BPM-02 (confini delle soglie per le quattro code, invarianza per `x ↦ 2x` e `x ↦ x + 2^k`, dominio delle soglie, classe B); T-M3C-BPM-03 (bordi e geometria: pixel di bordo con la regola dei pixel interni, stop `bpm.mismatch.<campo>`, `bpm.metadata.<campo>`, `bpm.decoder_state_*`); T-M3C-BPM-04 ((a) casi degeneri: `bpm.channel_empty`, `bpm.scale_zero`, `bpm.statistic_nonfinite` prima dei task, avvisi `bpm_single_frame`, `bpm_frame_count_unknown`; (b) fixture a statistiche fissate: `U_alto`, `U_basso`, `R_alto`, `R_basso` nell'intervallo binomiale esatto al livello `α/m`, `α = 10⁻³`, `m = 4`, classe S come controllo di coerenza, parametri nel protocollo C1 versione 2); T-M3C-MEM-02 (casi ba-bi; `bpm_sources` fuori dominio → `resources.planner_input`; job reale con minimo − 1 → stop prima di ogni prenotazione e lettura, minimo → termina con mappa bit-identica, worker esplicito oltre il budget → stop). La voce del registro del job della mappa entra nella suite di conformità di BASE §3 (T-M3BASE-01…22), senza un ID nuovo.
 
 ### C11b. Mappa nella calibrazione e propagazione della maschera — ~250 righe
 
 Dopo C8 e C11a.
 
-ID: F-CAL-04 (uso della mappa, propagazione); ADR-03.b (marcatura di C0b); ADR-16.b §b.8 (P-LOST esteso all'artefatto della mappa).
+ID: F-CAL-04 (uso della mappa, propagazione); estensione C-01.b-bpm (§bpm.7, §bpm.10); ADR-03.b §b.19 (marcatura); ADR-16.b §b.1, §b.11 (slot `bad_pixel_map`) e §b.8 (righe della mappa in P-LOST); ADR-06, «Estensione C-01.b-bpm», «Slot della mappa nel piano della calibrazione `.b`».
 Fa: slot opzionale della mappa nella ricetta `.b` (chiave), compatibilità di geometria, `roi` e CFA, marcatura nella maschera di uscita, conteggio dedicato nel report, P-LOST sull'artefatto, lettura nel job, maschera scritta nel FITS e riletta. Avviso `bpm_map_majority` nel report della `.b` (definito dal contratto della mappa di C0b): lavoro di C11b. Nessuna interpolazione. La propagazione allo stack la verifica M3.h (§12): qui si prova che la marcatura cade nell'insieme che lo stack scarterà (lo fissa C-07), cioè che il pixel ha un bit acceso, campione e varianza NaN (invarianti di ADR-03, T-M2A-08) e conta in `invalid_pixels`.
-Test: T-M3C-BPM-05 (maschera di uscita = unione esatta, marcatura riletta dal FITS; pixel marcato solo dalla mappa con campione e varianza NaN e contato fra gli invalidi), T-M3C-BPM-06 (mappa incompatibile, artefatto cambiato dopo la scelta → P-LOST); T-M3A-C01-09 esteso alla marcatura; T-M3C-MEM-01 esteso allo slot della mappa.
+Test (criteri in C-01.b-bpm §bpm.12): T-M3C-BPM-05 (mappa del prodotto ed esterna, mono e CFA, con flat e con `flat.none`, residenza intera e a blocchi: maschera di uscita = unione esatta dell'oracle; sui pixel marcati bit 3, campione e varianza NaN, nessun bit di `Q` né `result_nonfinite`; sui pixel con `β = 0` uscita, varianza e maschera bit-identiche a quelle senza mappa, `N` invariata; FITS riletto; `map_pixels`, `map_only_pixels`, `pixels_with_bit`, `invalid_pixels` uguali all'oracle; mappa esterna con un valore 2, un NaN, un HDU `VARIANCE` → `bpm.value`, `bpm.map_invalid_pixel`, `bpm.map_variance`, 0 pixel calcolati; avviso `bpm_map_majority` solo con `map_pixels > ⌊N_c/2⌋`, provato con `N_c` pari e dispari), T-M3C-BPM-06 (prima della selezione: coppia incompatibile, decoder misto o strutturale diverso, slot su ricetta `.a` → codici di §bpm.7, nessun nodo; dopo: file rimosso, byte cambiato, nodo della mappa assente, slot non `current`, artefatto diverso → righe della mappa di ADR-16.b §b.8, `predicate = P-LOST`, `prerequisite = bad_pixel_map.<oggetto>`, 0 uscite, 0 nodi nuovi, 0 calcoli, nessuna voce `omitted`; il ruolo `bad_pixel_map` entra in T-M3BASE-11); estesi T-M3A-C01-09 (i pixel della mappa nell'insieme dei pixel invalidi e nei conteggi per bit dell'oracle) e T-M3C-MEM-01 (slot della mappa, residenza intera e a blocchi, incrementi del riferimento di ADR-06 contro il calcolo a mano); riesecuzioni T-M3C-NODE-01 (slot assente fuori dalla chiave), T-M3A-CAL-05 (righe della mappa di §b.8 in T-M3C-BPM-06), T-M3A-TYP-08 invariato (ADR-03.b §b.19).
 
 ### C12. Punto di iniezione per `settle()` — ~150 righe di test, una riga di codice
 
@@ -258,7 +258,7 @@ Test: T-M3C-SETTLE-01: guasto a `job.finish` dentro `stopped`, `unexpected` e `s
 
 Dopo C8 e C11b.
 
-ID: C-01.b §9 (T-M3A-C01-10, metriche); §9.9 punti 1-10 del piano; T-CAL-08 (parte M3.c, sintetica e dato reale ottenibile, se L9 sceglie A; intero se sceglie B); NFR-TEST-02; PUB-LFC-01.
+ID: C-01.b §9 (T-M3A-C01-10, metriche); §9.9 punti 1-10 del piano; T-CAL-08 (parte M3.c, sintetica e dato reale ottenibile, se L9 sceglie A; intero se sceglie B); NFR-TEST-02; PUB-LFC-01. T-CAL-08 cita F-CAL-04 per i difetti in posizioni note di `FIX-SYN-CAL-08`: i criteri di F-CAL-04 sono quelli di T-M3C-BPM-01…06 e T-M3C-MEM-02 (C-01.b-bpm, «Tracciabilità del testo del piano»), e T-CAL-08 non ne aggiunge e non li sostituisce.
 Test: T-M3A-C01-10 (per ogni riga di §b.6 con light FITS, con `D` e `D'`, flat `raw`, `corrected_unnormalized`, `calibrated`; con light RAW le sole celle che raggiunge, L14: default dall'analisi, selezione, nodo, job; uscita entro il bound di §b.12 dall'oracle razionale; flat residuo; metriche nel record); T-M3C-REAL-01 (L12); riesecuzione T-M2F-02 sul percorso `.b`.
 
 ## 6. Contratto scientifico per unità
@@ -292,13 +292,18 @@ Già nella matrice con criteri fissati nei contratti (questo piano non li ridefi
 |---|---|---|
 | T-M3C-NODE-01 | Nodo `.b`: stessa ricetta stessa chiave; ogni catena, parametro, slot, stato del decoder o `frame_decoder_states` del master cambiato cambia la chiave; slot non usati assenti; stop di §b.9 senza nodo | C3 |
 | T-M3C-REG-01 | Regione di normalizzazione: `N` solo dai pixel validi della regione; regione fuori immagine o non allineata al periodo CFA → stop; regione senza pixel validi → `calib.normalization_invalid`; chiave diversa per regioni diverse; nell'analisi `N_c` del controllo termico dalla sola regione e regione della selezione uguale a quella del nodo; casi della selezione e regione non applicabile di ADR-16.b §b.15 | C4 (calcolo), C9r (analisi e selezione) |
-| T-M3C-MEM-01 | Piano della calibrazione `.b` con lo slot `bias` (e la mappa, dopo C11b): minimo − 1 → stop prima di ogni prenotazione; minimo → termina | C7, C8 (light RAW), C11b |
-| T-M3C-MEM-02 | Piano del job della mappa (ADR-06, C0b): minimo − 1 → stop prima di ogni prenotazione; minimo → termina | C11a |
+| T-M3C-MEM-01 | Piano della calibrazione `.b` con lo slot `bias` (e la mappa, dopo C11b, ADR-06, «Estensione C-01.b-bpm»): minimo − 1 → stop prima di ogni prenotazione; minimo → termina | C7, C8 (light RAW), C11b |
+| T-M3C-MEM-02 | Piano del job della mappa (ADR-06, «Estensione C-01.b-bpm», casi ba-bi): minimo − 1 → stop prima di ogni prenotazione; minimo → termina | C11a |
 | T-M3C-JOB-01 | Voci `.b` (FITS e RAW) nella suite di conformità: ambiente FP, cancel, budget, input corrotto, nessun artefatto su errore | C7, C8 |
 | T-M3C-SETTLE-01 | `settle()` che fallisce (guasto al sito `job.finish`, contato per occorrenza): arresto originale propagato invariato (in `stop_before_work` stessa categoria e codice, contesto `registrazione_arresto` aggiunto), nessun artefatto | C12 |
 | T-M3C-SETTLE-02 | Chiusura del job fallita dopo un arresto di `work` (L6 bis): arresto originale propagato; job riletto con connessione nuova in sola lettura `running`; nessuna provenance nuova per il nodo | C12 |
 | T-M3C-SAT-01 | Saturazione valutata per ruolo nel report della `.b`, letta dal nodo dell'uscita: `true` con `saturation_adu` dichiarato e bit `saturated` nelle posizioni note; `false` con `saturation_not_evaluated` nel ledger | C6 |
-| T-M3C-BPM-01…06 | Rilevazione, bordi, stop, uso nella calibrazione, P-LOST della mappa (criteri in C0b) | C11a, C11b |
+| T-M3C-BPM-01 | Rilevazione su posizioni note, artefatto, chiave, worker e `tile_rows` (classe E, tolleranza 0; C-01.b-bpm §bpm.12) | C11a |
+| T-M3C-BPM-02 | Confini delle soglie e parametri (classe B) | C11a |
+| T-M3C-BPM-03 | Bordi e geometria delle sorgenti (classe B) | C11a |
+| T-M3C-BPM-04 | Casi degeneri e controllo di coerenza S sulla fixture a statistiche fissate (protocollo C1 versione 2) | C11a |
+| T-M3C-BPM-05 | Mappa nella calibrazione `.b`: marcatura, NaN, conteggi, rilettura dal FITS, mappa esterna non valida, avviso `bpm_map_majority` | C11b |
+| T-M3C-BPM-06 | Coppia mappa–light incompatibile prima della selezione; P-LOST della mappa dopo (ADR-16.b §b.8) | C11b |
 | T-M3C-REAL-01 | PUB-LFC-01: righe DFB ottenibili e omissioni dichiarate su 111; ledger, report e coerenza, senza verità | C13 |
 
 **Mappa di tracciabilità** `tests/trace/M3c.tsv`. Deliverable. `trace.py check` (`evaluate`, righe 155-200) chiede test per ogni ID dello stadio e per ogni prerequisito nell'universo M3; `trace.py prereqs F-CAL-06.b` dà fra gli altri ADR-17.b, C-01.b, D-17.b (nessuna riga in `M3a.tsv` né in `M3b.tsv`), ADR-09.b e D-09.b (righe vuote in `M3b.tsv`). C0a scrive lo scheletro: le righe di `M3b.tsv` (la mappa è cumulativa come quella) più tutte le righe qui sotto, con i test elencati come token; ogni unità completa i token dei propri test quando li fonde; durante le unità lo verifica `tools/check.sh` (junit del preset dev, informativo per gli slow); la chiusura con i junit `dev-full` e release (§9 punto 7).
@@ -309,12 +314,12 @@ Già nella matrice con criteri fissati nei contratti (questo piano non li ridefi
 | F-CAL-02, F-CAL-02.b | T-M3C-NODE-01; T-M3A-CAL-03, T-M3A-C01-04, 08; T-M3A-CAL-04, T-M3A-C01-05, T-M3A-TYP-17; T-M3A-CAL-05, T-M3A-C01-07, 11, T-M3C-MEM-01, T-M3C-JOB-01; T-M3A-CAL-09, T-M3A-CAL-10; T-M3A-C01-10, T-M3C-REAL-01 | C3, C5, C6, C7, C8, C13 |
 | F-CAL-04 | T-M3C-BPM-01…06, T-M3C-MEM-02 | C11a, C11b |
 | F-CAL-06, F-CAL-06.b | T-M3C-VAR-01…04, T-M3A-C01-08 | C4, C5, C6, C7, C9, C10 |
-| ADR-16.b | righe di `M3b.tsv` più T-M3C-NODE-01, T-M3A-CAL-03, 04, 05, 10, e i test con ADR-16.b nella colonna «Contratto» della matrice: T-M3A-TYP-17, T-M3C-REG-01, T-M3C-SAT-01, T-M3C-JOB-01, T-M3C-REAL-01, T-M3C-VAR-04 | C3…C9, C9r, C13 |
+| ADR-16.b | righe di `M3b.tsv` più T-M3C-NODE-01, T-M3A-CAL-03, 04, 05, 10, e i test con ADR-16.b nella colonna «Contratto» della matrice: T-M3A-TYP-17, T-M3C-REG-01, T-M3C-SAT-01, T-M3C-JOB-01, T-M3C-REAL-01, T-M3C-VAR-04, T-M3C-BPM-06 (righe della mappa di §b.8) | C3…C9, C9r, C11b, C13 |
 | D-16 | righe di `M3b.tsv` più T-M3C-VAR-04 (default con `shared_input` per ricetta, L13) | C9 |
-| ADR-03.b | righe di `M3b.tsv` più T-M3A-TYP-06 (parte M3.c), T-M3A-TYP-17 | C4v, C5, C6 |
+| ADR-03.b | righe di `M3b.tsv` più T-M3A-TYP-06 (parte M3.c), T-M3A-TYP-17, T-M3C-BPM-05 e T-M3A-C01-09 esteso (§b.19) | C4v, C5, C6, C11b |
 | ADR-17.b, D-17.b | T-M3C-VAR-01…04; T-M3A-TYP-06 (parte M3.c, stop su `marginal` di §b.8) | C4, C4v, C5, C6, C7, C9, C10 |
-| C-01.b | T-M3A-C01-04, 05, 07…11 (parti M3.c), T-M3C-SAT-01, T-M3C-REG-01 (§8), T-M3C-REAL-01, più le righe C01 già verdi in M3.a | C4, C5…C8, C9r, C13 |
-| ADR-09.b, D-09.b | righe di `M3b.tsv` più i test statistici eseguiti dalla slice: T-M3C-VAR-02, 03 (MC-lin) e i test della formulazione P0 della mappa (ID di C0b); T-M3-ADR09-01 solo se è già un test ctest (stadio Gate M3, riga 284 della matrice) | C10, C11a |
+| C-01.b | T-M3A-C01-04, 05, 07…11 (parti M3.c), T-M3C-SAT-01, T-M3C-REG-01 (§8), T-M3C-REAL-01, T-M3C-BPM-01…06 e T-M3C-MEM-02 (C-01.b-bpm §bpm.12), più le righe C01 già verdi in M3.a | C4, C5…C8, C9r, C11a, C11b, C13 |
+| ADR-09.b, D-09.b | righe di `M3b.tsv` più i test statistici eseguiti dalla slice: T-M3C-VAR-02, 03 (MC-lin) e i test della formulazione P0 della mappa: T-M3C-BPM-01, 02 (classi E e B), 04 (classe S) (C-01.b-bpm §bpm.9); T-M3-ADR09-01 solo se è già un test ctest (stadio Gate M3, riga 284 della matrice) | C10, C11a |
 | M3.c | aggregato, nessun test; record `M3-c.md` | gate |
 
 T-M3C-SETTLE-01 e T-M3C-SETTLE-02 chiudono un limite del gate M2, non un ID del registro: nessuna riga nella mappa (che rifiuta ID sconosciuti; una riga di commento lo dice), record in `M3c-C12.md`.

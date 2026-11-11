@@ -10,6 +10,8 @@ Fuori da C-01.b: dark scalato `L − B − α(D − B)` (F-CAL-05, P1, M6.f); ba
 
 Testo emendato (L2 di M3.c, decisione del coordinatore dell'11 novembre 2026, `docs/decisions/M3c-lacune.md`): la regione di normalizzazione del flat esce da questo elenco; la regola è in ADR-16.b §b.15, e §8 la applica.
 
+Testo emendato (C-01.b-bpm, §bpm.13 punto 1): la bad pixel map (F-CAL-04, M3.c) esce da questo elenco; la regola è nell'estensione [C-01.b-bpm](#estensione-c-01b-bpm-bad-pixel-map-f-cal-04-m3c).
+
 ## 1. Problema matematico
 
 Regola. Stimare `S` da `L = B + t_L d + q S + eps` con una delle ricette di ADR-16.b §b.5 (catena del light × catena del flat), scelta prima dell'esecuzione secondo §b.1 e §b.6. Notazione di ADR-16.b §b.5. Per un light RAW `b_L(r, c)` è il nero dichiarato dal decoder, valutato con l'ipotesi H3 di ADR-08.b §2.4 (`b_L = black + black_per_color[FC(r, c)] + P(r, c)`, intero esatto).
@@ -134,6 +136,8 @@ Maschere: ADR-16.a §7 per ogni catena. Saturazione: il `saturation_adu` di cias
 - **Metadati dell'uscita.** Regola: `phase = calibrated` (ADR-16.b §b.5), `lin = linear` (§3), unità `adu`, `measure` secondo ADR-03.b §b.13 (T-M3A-TYP-17), `variance_scope = independent` quando c'è varianza (ADR-03.b §b.4). `decoder_state` non si copia (ADR-03.b §b.2): lo stato consumato va nella provenance e nella voce `light_offset`.
 - **Bordi.** Nessuno: senza kernel non c'è bordo. Le righe e le colonne dell'overscan non entrano nell'immagine (ADR-08.b §2.3).
 
+Testo emendato (C-01.b-bpm, §bpm.13 punto 2): «Maschere» comprende, con lo slot `bad_pixel_map` della ricetta `.b`, la marcatura di §bpm.7 (bit 3 `master_invalid`, ADR-03.b §b.19); «Bordi» resta valido.
+
 ## 8. Determinismo
 
 Regola: come ADR-16.a §8, esteso a ogni catena di ADR-16.b §b.5. `N` si calcola su tutta l'immagine prima dei blocchi (testo emendato da L2 di M3.c, decisione del coordinatore dell'11 novembre 2026, `docs/decisions/M3c-lacune.md`: `N` si calcola sui pixel validi della regione dichiarata `normalization_region`, ADR-16.b §b.15, prima dei blocchi; `full` dà il testo precedente; la ricetta `.a` resta su tutta l'immagine, ADR-16.a §8). Uscita, varianza, maschera e report sono bit-identici con 1, 2 e 4 worker e con ogni `tile_rows`. Minimo e massimo del residuo non dipendono dall'ordine di visita. Ordine canonico degli ingressi del nodo (ADR-05). Nessun seed. SIMD entro le tolleranze di ADR-07.a. T-M3A-C01-11.
@@ -195,6 +199,8 @@ Classi delle soglie ([ADR-09.b](ADR-09-algoritmi.md#estensione-adr-09b-algoritmi
   - per il percorso parziale: minimo e massimo per canale del residuo dichiarato (§6), assenti con `no_valid_pixels` per un canale senza pixel validi, con l'ipotesi H-BLK.
 - **Report.** Riporta le ipotesi H-BLK e «nero come sentinella» per ogni ricetta con ingressi RAW. Livelli di D-16: `warning` per il percorso parziale.
 - **Provenance.** Lo stato del decoder consumato e il nero effettivo del light (ADR-03.b §b.2). F-IO-04: l'export della provenance porta l'hash dell'originale e l'offset applicato dal decoder (`none`).
+
+Testo emendato (C-01.b-bpm, §bpm.13 punto 3): con lo slot `bad_pixel_map` il report ha anche la voce `bad_pixel_map` di §bpm.10.
 
 ## 11. Ottimizzazione
 
