@@ -16,7 +16,7 @@ Stato: **seed pianificato. Le righe `PIANIFICATO` non sono state eseguite; i tes
 |---|---|---|---|---|---|---|---|
 | T-FBK-01 | NFR-FBK-01, NC-21; M2 core, M3, M4, M5 | `FIX-FAULT-01` guasti sintetici: backend assente, decoder che fallisce, GPU che si stacca | Iniezione del guasto; traccia delle chiamate ai backend; exit code; provenance dell'arresto | Zero invocazioni del percorso sostitutivo; nessun output pubblicato; errore non nullo | Binaria: sostituzione assente o presente | `docs/evidence/` | PARZIALE: parte M2 ESEGUITA (decoder che fallisce, budget insufficiente, store corrotto o guasto in commit: `CalibJob.T_FBK_01_*`, `docs/evidence/M2-e.md`); parte M3.a ESEGUITA (`DngRoute.T_U13_01_*`, `Pack.T_M3A_PACK_02_*`); parte M3.b verde (T-M3B-C02-15, T-M3B-FLAT-06, T-M3A-CAL-09 parte master: frame modificato, decoder, `support_incomplete`, nessun percorso alternativo); M4, M5 PIANIFICATO |
 | M2 slice calibrazione | Gate M2; F-CAL-01/02 | `FIX-SYN-FITS-01` FITS sintetico con dark e flat; ground truth; PUB-LFC-01 reale | Calibrazione `L - D`, flat `Q`, maschere, varianza, report | Errore numerico, varianza propagata, doppia sottrazione assente | Derivate prima della misura (zero per i dyadic, `gamma_6 |C|`, `gamma_36 Var(C)`, Wilson-Hilferty; vedi `docs/evidence/M2-e.md`) | `docs/evidence/M2-e.md` | ESEGUITO, PASS (T-M2E-01…32; T-M2E-26 e il flat vignettato registrati come limite) |
-| T-CAL-08 | M3.c; F-CAL-02.b, F-CAL-03.b, F-CAL-04, F-CAL-06.b | `FIX-SYN-CAL-08`: otto combinazioni di master, incluso dark-flat e casi mancanti | Matrice delle ricette, omissioni pianificate, prerequisito perso | Correzioni applicate, omissioni dichiarate, stop sul prerequisito mancante | Da derivare per combinazione | `docs/evidence/` | PIANIFICATO — non eseguito |
+| T-CAL-08 | M3.c; F-CAL-02.b, F-CAL-03.b, F-CAL-04, F-CAL-06.b | `FIX-SYN-CAL-08`: otto combinazioni di master, incluso dark-flat e casi mancanti | Matrice delle ricette, omissioni pianificate, prerequisito perso | Correzioni applicate, omissioni dichiarate, stop sul prerequisito mancante | Da derivare per combinazione | `docs/evidence/` | PIANIFICATO — non eseguito; il gate M3.c esegue e registra la parte M3.c (sintetica e dato reale ottenibile), la riga si chiude in M3.s come vuole il registro (L9 di `docs/decisions/M3c-lacune.md`) |
 | T-REG-02 | M3.f; F-REG-02 | `FIX-SYN-WARP-01` trasformazioni note; `PUB-REG-01` pubblico licenziato | Registrazione, residui, ambiguità | Errore di trasformazione, residuo, casi ambigui non pubblicati | Da derivare dalla trasformazione nota | `docs/evidence/` | PIANIFICATO — non eseguito |
 | T-POST-09 | M3.l; F-POST-09.a.1 | `FIX-SYN-NOISE-01` rumore noto, struttura debole, stelle | Denoise lineare e non lineare, rollback | Bias, NPS, danno su struttura debole e stelle | Da derivare dal modello di rumore | `docs/evidence/` | PIANIFICATO — non eseguito |
 | T-POST-10 | M3.o; F-POST-10.a.1 | `FIX-SYN-PSF-01` PSF nota; `PUB-DEEP-01` pubblico licenziato | Deconvoluzione P0, baseline no-op, sensibilità a PSF, fondo, lambda, rumore | Recupero, residuo, ringing, stabilità | Da derivare; baseline no-op obbligatoria | `docs/evidence/` | PIANIFICATO — non eseguito |
@@ -154,7 +154,8 @@ Definiti in `docs/contracts/ADR-03-pixel-maschere.md` §b.10 (01–12) e §b.17 
 | T-M3A-TYP-03 | F-IO-02; ADR-03.b §b.1 (`capture_time_libraw`) | ADR-03.b | M3.a | verde (U1) |
 | T-M3A-TYP-04 | F-CAL-08, C-03; ADR-03.b §b.3 (`demosaic`, `sample_kind`) | ADR-03.b | M3.d | PIANIFICATO — non eseguito |
 | T-M3A-TYP-05 | F-CAL-08; ADR-03.b §b.3 (keyword `ASTRD*`) | ADR-03.b | M3.d | PIANIFICATO — non eseguito |
-| T-M3A-TYP-06 | ADR-17; ADR-03.b §b.4 (`variance_scope`) | ADR-03.b | M3.d | PIANIFICATO — non eseguito |
+| T-M3A-TYP-06 (parte M3.c) | ADR-17; ADR-03.b §b.4 (`variance_scope`), ADR-17.b §b.8: calibrazione `.a` e master (C4v), calibrazione `.b` (C5) | ADR-03.b | M3.c (C4v, C5; decisione 1 del coordinatore, 11/11/2026) | PIANIFICATO — non eseguito |
+| T-M3A-TYP-06 (parte M3.d) | ADR-17; ADR-03.b §b.4 (`variance_scope` del debayer) | ADR-03.b | M3.d | PIANIFICATO — non eseguito |
 | T-M3A-TYP-07 | F-REG-03, §8.6.2; ADR-03.b §b.5 (coverage) | ADR-03.b | M3.g | PIANIFICATO — non eseguito |
 | T-M3A-TYP-08 | ADR-03.b §b.6 (bit `support_incomplete`) | ADR-03.b | M3.b | verde (B6; anticipato da M3.d): `Image.T_M3A_TYP_08_*` (`test_image.cpp`), `Fits.T_M3A_TYP_08_*` (`test_fits.cpp`), `CalibJob.T_M3A_TYP_08_*` (`test_calibration_job.cpp`) |
 | T-M3A-TYP-09 | C-11, F-POST-08.a.1; ADR-03.b §b.7 (tipi distinti) | ADR-03.b | M3.j | PIANIFICATO — non eseguito |
@@ -164,7 +165,7 @@ Definiti in `docs/contracts/ADR-03-pixel-maschere.md` §b.10 (01–12) e §b.17 
 | T-M3A-TYP-13 | §8.6.2, C-10.b; ADR-03.b §b.12 (`alpha_plane`, tipi distinti) | ADR-03.b | M3.s | PIANIFICATO — non eseguito |
 | T-M3A-TYP-14 | NFR-EXP-01.b, C-10.b; ADR-03.b §b.12 (`derive_alpha`) | ADR-03.b | M3.s | PIANIFICATO — non eseguito |
 | T-M3A-TYP-15 | §9.8; ADR-03.b §b.13 (`measure`, keyword `ASTRMCAP`/`ASTRMLnn`) | ADR-03.b | M3.a | verde (U1b; parte M3.d di TYP-16 aperta) |
-| T-M3A-TYP-16 | §7.3, §9.8; ADR-03.b §b.13 (limitazioni, unione, idoneità per misura) | ADR-03.b | M3.a | verde (U1b; parte M3.d di TYP-16 aperta) |
+| T-M3A-TYP-16 | §7.3, §9.8; ADR-03.b §b.13 (limitazioni, unione, idoneità per misura) | ADR-03.b | M3.a | verde (U1b; parte M3.d di TYP-16 aperta: i casi che chiedono solo `variance_scope`, `plans/M3a.md` «Parti di T-M3A-TYP-16 passate a M3.d», passano a M3.c, unità C4v; restano a M3.d quelli con `demosaic`, OB-20 casi 3-6; decisioni 1 e 17 del coordinatore, 11/11/2026) |
 | T-M3A-TYP-17 | §9.8, F-CAL-02.b, F-CAL-03.b; ADR-03.b §b.13 (codici della calibrazione `.b`) | ADR-03.b, ADR-16.b | M3.c | PIANIFICATO — non eseguito |
 | T-M3A-TYP-18 | G-CAL; ADR-03.b §b.14 (tabella delle operazioni, ADR-16.b §b.2) | ADR-03.b, ADR-16.b | M3.a | verde (U6) |
 
@@ -182,7 +183,7 @@ Definiti in `docs/contracts/ADR-16-stati-master.md` §b.13, con tolleranze e cri
 | T-M3A-CAL-06 | G-STOP, P-FLAT-UNKNOWN, G-OFFSET, P-OFFSET; ADR-16.b §b.9 | ADR-16.b | M3.c | verde (U7) |
 | T-M3A-CAL-07 | G-CAL, F-IO-04; ADR-16.b §b.7 (master da RAW) | ADR-16.b | M3.b | verde (B15a): `MasterB15a.T_M3A_CAL_07_*` (`test_master_b15a.cpp`: stato del decoder nel nodo e nei frame del master da RAW) |
 | T-M3A-CAL-08 | G-CAL, G-OFFSET; ADR-16.b §b.7 (compatibilità del decoder) | ADR-16.b | M3.a | verde (U6) |
-| T-M3A-CAL-09 | P-LOST; ADR-16.b §b.7, §b.8 | ADR-16.b | M3.a (light), M3.b (master) | verde, parte M3.a (U8b) e parte master (B16, job RAW) |
+| T-M3A-CAL-09 | P-LOST; ADR-16.b §b.7, §b.8 | ADR-16.b | M3.a (light), M3.b (master), M3.c (preflight all'esecuzione nel job `.b`, C8) | verde, parte M3.a (U8b) e parte master (B16, job RAW); parte M3.c PIANIFICATA — non eseguita |
 | T-M3A-CAL-10 | G-STOP, resume; ADR-16.b §b.8 | ADR-16.b | M3.c | PIANIFICATO — non eseguito |
 
 ## M3.entry: ID di lavoro di C-01.b
@@ -403,3 +404,20 @@ Contiene solo gli ID di M3.a non elencati nelle sezioni M3.entry (queste ultime 
 | T-M3A-09 | F-IO-08 | F-IO-08 §10 | U9 | verde (U9) |
 | T-M3A-11 | F-IO-03 CL-11, CL-12; U13 §8 | F-IO-03, U13-dng-decoder | U8b; integrazione U8b+U13b | verde (integrazione U8b+U13b: light DNG del decoder del progetto analizzato dallo store, stato del decoder dal report, `verify_selection`) |
 | T-M3A-02 | F-IO-04 | nessun contratto: plans/M3a.md U4 | U4 | verde (U4) |
+
+## M3.c: test pianificati
+
+Contiene gli ID nuovi di `plans/M3c.md` §7 che nessun contratto definisce (unità C0a), più la quota di T-FBK-01 della slice. Gli ID `T-M3A-*` e `T-M3C-VAR-*` eseguiti in M3.c restano nelle loro sezioni M3.entry. Le righe `PIANIFICATO` non sono eseguite.
+
+| ID | Requisito o gate | Contratto | Unità | Stato |
+|---|---|---|---|---|
+| T-M3C-NODE-01 | F-CAL-02.b, F-IO-03 CL-11; ADR-16.b §b.1, §b.5, §b.7, §b.9, §b.11 (nodo `.b`: stessa ricetta stessa chiave; ogni catena, parametro, slot, stato del decoder o `frame_decoder_states` del master cambiato cambia la chiave; slot non usati assenti; stop di §b.9 senza nodo) | ADR-16.b | M3.c (C3) | PIANIFICATO — non eseguito |
+| T-M3C-REG-01 | F-CAL-03.b; ADR-16.b §b.15, C-01.b §8 (regione di normalizzazione: `N` dai soli pixel validi della regione; fuori immagine o non allineata → `calib.param.normalization_region`; senza pixel validi → `calib.normalization_invalid`; chiave diversa per regioni diverse; `N_c` del controllo termico dalla sola regione; regione della selezione uguale a quella del nodo; regione assente: esclusione nell'analisi, stop nel nodo e nel preflight) | ADR-16.b, C-01.b | M3.c (C4 calcolo, C9r analisi e selezione) | PIANIFICATO — non eseguito |
+| T-M3C-MEM-01 | F-CAL-02.b, F-RES-03; ADR-06, «Estensione M3.c: piano della calibrazione `.b`» (slot `bias`, piani di varianza, light RAW nello spill; minimo − 1 → stop prima di ogni prenotazione, minimo → termina) | ADR-06 | M3.c (C7, C8; slot della mappa in C11b) | PIANIFICATO — non eseguito |
+| T-M3C-MEM-02 | F-CAL-04; ADR-06, piano del job della mappa (minimo − 1 → stop prima di ogni prenotazione, minimo → termina; criteri in C0b) | ADR-06, contratto della mappa (C0b) | M3.c (C11a) | PIANIFICATO — non eseguito |
+| T-M3C-JOB-01 | F-CAL-02.b, NFR-FBK-01.a; BASE §3 (voci `.b` FITS e RAW nella suite di conformità: ambiente FP, cancel, budget, input corrotto, nessun artefatto su errore; job minimo RAW con master del prodotto preparati nella factory, L8 A1) | BASE, ADR-16.b | M3.c (C7 voce FITS, C8 voce RAW) | PIANIFICATO — non eseguito |
+| T-M3C-SETTLE-01 | NFR-FBK-01.a; BASE OB-01, OB-02 (emendamento L6 di M3.c: guasto al sito `job.finish`, contato per occorrenza, dentro `stopped`, `unexpected` e `stop_before_work`; arresto originale propagato invariato, nessun artefatto; limite di `docs/evidence/M2-gate.md` riga 372) | BASE | M3.c (C12) | PIANIFICATO — non eseguito |
+| T-M3C-SAT-01 | F-CAL-02.b, interfaccia per M3.e; ADR-16.a §7, C-01.b §7 (saturazione valutata per ruolo nel report della `.b`, letta dal nodo dell'uscita: `true` con `saturation_adu` dichiarato e bit `saturated` nelle posizioni note; `false` con `saturation_not_evaluated` nel ledger) | C-01.b, ADR-16.b | M3.c (C6; decisione 15 del coordinatore) | PIANIFICATO — non eseguito |
+| T-M3C-BPM-01…06 | F-CAL-04 (rilevazione, bordi, stop, uso nella calibrazione, P-LOST della mappa; ID e criteri fissati dal contratto della mappa, C0b) | contratto della mappa (C0b) | M3.c (C11a: 01…04; C11b: 05, 06) | PIANIFICATO — non eseguito |
+| T-M3C-REAL-01 | F-CAL-02.b, NFR-TEST-02, T-CAL-08 (parte M3.c); PUB-LFC-01 (righe DFB ottenibili per sottoinsiemi di candidati e omissioni `user_omitted` sulla riga 111; ledger, report, `light_offset`, coerenza dei pixel invalidi, senza verità sui valori; L12 A) | C-01.b, ADR-16.b | M3.c (C13) | PIANIFICATO — non eseguito |
+| T-FBK-01 (parte M3.c) | NFR-FBK-01, NC-21 (`plans/M3c.md` §9 punto 5: ogni guasto iniettato sul percorso del prodotto, nessun percorso alternativo): T-M3A-CAL-05 (righe di ADR-16.b §b.8), T-M3A-CAL-06 rieseguito sul nodo (flat `unknown` selezionato), T-M3C-BPM-06 (mappa cambiata), T-M3C-SETTLE-01 (`settle()` fallito) | ADR-16.b, BASE | M3.c (C3, C7, C11b, C12) | PIANIFICATO — non eseguito |

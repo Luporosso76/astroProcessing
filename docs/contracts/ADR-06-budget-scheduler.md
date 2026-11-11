@@ -427,6 +427,51 @@ Spill. Quota richiesta `Z = n·S·6`, con prodotto controllato. Con `master_raw_
 | T-M2R2R-05 | Provenance: con lo snapshot, `budget.resources` uguale a `resource_config_json` della configurazione (origini comprese) e `details.resource_plan` uguale al piano; senza snapshot nessun `budget`. |
 | T-M3B-MEM-01 | Pianificatore con i termini nuovi: caso di riferimento di R2.r ricalcolato a mano con `Cr` = 1 e `Cr` = 2 e con `n` = 10 (`F(10)` = 560 + 16 + 544 = 1120; `R` = 16·Cr·1000·10 = 160 000·Cr; `CS` = 1368; `Cn` = 784) e con `n` = 3 (dove `q(n)` = 8); caso con `master_raw_frames`: `P` = file + `needed`, `resource_plan.spill` valorizzato, `Z` = n·S·6; stop `master.raw_requires_spill` senza `scratch`, stop `spill.quota_exceeded` con quota minore di `Z` e con `Z` non rappresentabile, entrambi prima di ogni lettura e prenotazione; piano non rappresentabile con `n` o `H` enormi; `minimum_feasible_bytes` − 1, anche per un master RAW, → stop prima di ogni prenotazione (picco del pool 0); tile automatico a confine (`tile` = 1 contro 0); `Cr` fuori da {1, 2} → `resources.planner_input`; T-M2R2R-01…05 rieseguiti con i valori ricalcolati. |
 
+## Estensione M3.c: piano della calibrazione `.b`
+
+Emendamento L11 e L4 di M3.c (decisioni del coordinatore dell'11 novembre 2026, `docs/decisions/M3c-lacune.md`), scritto prima del codice come l'estensione R2.r del master. Copre il piano del job della ricetta `.b` di ADR-16.b: slot `bias`, piani di varianza degli slot usati, light RAW nello spill. Non copre: lo slot della bad pixel map (lo aggiunge il contratto della mappa, unità C0b, dopo L3) e il job che produce la mappa (piano proprio, nel contratto della mappa). La ricetta `.a` resta col modello delle estensioni R3.1 e R3.2, invariato.
+
+### Ingressi e slot
+
+Gli slot della ricetta `.b` sono `light`, `bias`, `dark`, `dark_flat`, `flat`; uno slot non usato dalla ricetta è vuoto (ADR-16.b §b.11) e non entra nel piano. Nelle formule di R3.1 e R3.2 «i quattro ingressi» diventano gli slot usati dalla ricetta: `P` (residenza intera) è la somma dei picchi di lettura dei file degli slot usati; `R_raw`, `R_band` e `G` (residenza `blocks`) sommano su `k` negli slot usati. Ordine di lettura e di controllo dei piani di varianza: quello di `.a` (light, dark, flat, dark_flat) con `bias` dopo il light. `V_k` = 1 se lo slot ha `variance_source = plane` (HDU `VARIANCE` letto, compreso il piano di `Var(Q)` del flat con `flat.given_q`, ADR-16.b §b.10), 0 con `noise_model`. Gli altri termini (`out_buffers`, `8·S`, `per_task`, `TPL`, digest, istogrammi, `M`) restano quelli di R3.1 e R3.2. Un'unità che ha bisogno di buffer in più per task o condivisi li aggiunge a questo testo prima del codice.
+
+### Light RAW tramite spill
+
+Regola (L4, opzione A; precedente: «Frame RAW tramite spill» del master, B16). Un light RAW si legge con la lettura verificata (OB-11) e si decodifica per intero in `prepare`, una volta, nel modo con prenotazione del chiamante (ADR-08.b §2.8). Campioni `f32` e maschera `uint16`, righe in ordine, vanno nello spill dichiarato del job (`S·4` + `S·2` byte), e la memoria del frame decodificato si libera prima delle passate sugli altri ingressi. I task leggono le fasce del light dallo spill. Prima della pubblicazione il light si riverifica nel `finalize` (`reverify_input`). Con un light RAW la residenza è `blocks` (`frame_residency` e `master_residency`), come per i frame RAW del master: nessuna residenza intera alternativa.
+
+Simboli: `P_L` = dimensione del file del light più `needed` del decoder (`raw_decode_needed_bytes`, dal solo header, prima del piano), con prodotti e somme controllati; `S·6` del frame decodificato è dentro `needed` e si conta una volta sola.
+
+```
+contributo del light RAW a R_raw  = W·(4 + 2)        campioni f32 e maschera uint16 letti dallo spill
+contributo del light RAW a R_band = W·(4 + 2)        E = 4, maschera, nessun piano di varianza (noise_model)
+contributo del light RAW a G      = 0                le fasce dello spill non hanno digest per blocco:
+                                                     il light è verificato prima della decodifica e nel finalize
+shared_b' = shared_b + P_L
+B_min     = shared_b' + per_task_b
+spill  Z' = S·(2E + 2) + S·6                        staging dell'uscita più spill del light
+```
+
+Il piano si chiude prima di ogni prenotazione (OB-08). Stop, nessun percorso residente alternativo:
+
+- `config.scratch` assente con un light RAW: `invalid_input`, `calib.raw_requires_spill`, contesto `light`; è del job, prima del pianificatore e di ogni lettura.
+- `Z'` oltre `scratch.quota_bytes`, o oltre 2^64 − 1: `budget`, `spill.quota_exceeded`, contesto `richiesti` (o `non rappresentabile`) e `quota`; è del pianificatore, prima di ogni prenotazione.
+- `B < B_min` (anche in automatico), worker esplicito con picco oltre `B`, grandezza non rappresentabile: `budget`, `sched.job_exceeds_budget` come in R3.2, con `minimum_feasible_bytes` = `B_min`.
+
+Con checkpoint il light RAW si decodifica di nuovo al resume: stato o identità del decoder diversi danno `integrity`, `calib.decoder_state_changed` (ADR-16.b §b.7, P-LOST), prima di ogni task.
+
+### Tabella di riferimento
+
+Calcolata a mano con gli ingressi della tabella di R3.2 (W = 1000, H = 1000, S = 10^6, E = 4, C = 4, HB = 2 417 280, M = 1 048 576), `Cn` = 1, `t` = 63, `T` = 16, ingressi FITS f32 (`b_k` = `E_k` = 4) senza INVALID e con `V_k` = 1.
+
+- Cinque slot, `light.bias_dark_sub` + `flat.bias_dark_flat_sub`, residenza `blocks`: `R_raw` = 5·1000·8 = 40 000; `R_band` = 5·1000·10 = 50 000; `G` = 10; `in_band` = 63·90 000 = 5 670 000; `per_task_b` = 5 670 000 + 630 000 + 18 000 = 6 318 000; digest 32·16·10 = 5 120; istogrammi 8 192; `TPL` = 5 955 856; `shared_b` = 5 670 000 + 5 120 + 8 192 + 5 955 856 + 1 048 576 = 12 687 744; `B_min` = 19 005 744; `Z` = 10 000 000.
+- Light RAW con `light.bias` + `flat.dark_flat` (bias, flat, dark-flat FITS come sopra), `P_L` = 30 000 000 dato come numero: `R_raw` = 6 000 + 3·8 000 = 30 000; `R_band` = 6 000 + 3·10 000 = 36 000; `G` = 6; `in_band` = 63·66 000 = 4 158 000; `per_task_b` = 4 158 000 + 630 000 + 18 000 = 4 806 000; digest 32·16·6 = 3 072; `shared_b'` = 4 158 000 + 3 072 + 8 192 + 5 955 856 + 1 048 576 + 30 000 000 = 41 173 696; `B_min` = 45 979 696; `Z'` = 10 000 000 + 6 000 000 = 16 000 000.
+
+### Test M3.c
+
+| ID | Clausola |
+|---|---|
+| T-M3C-MEM-01 | Pianificatore della `.b` sui due casi della tabella, più una ricetta a due slot (`light.dark` + `flat.none`) e una con `flat.given_q` (`V_k` = 1 sul flat); slot non usati fuori da ogni termine; light RAW: `P_L` dentro `shared_b'`, residenza `blocks`, `Z'`; stop `calib.raw_requires_spill` senza `scratch` e `spill.quota_exceeded` con quota `Z'` − 1 e con `Z'` non rappresentabile, prima di ogni lettura e prenotazione; job reale con budget `B_min` − 1 → stop prima di ogni prenotazione (picco del pool 0), con `B_min` → termina; esteso allo slot della mappa da C11b |
+
 ## Fuori da M2
 
 Budget del viewer; eviction della cache; batch di ricerca dell'Advisor (ADR-06.b); prevenzione deadlock fra job diversi oltre la coda FIFO; GPU e VRAM.
