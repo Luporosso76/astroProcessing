@@ -10,6 +10,8 @@ Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (registro, appendice D; �
 
 **DECISA: A, coordinatore, punto 69 (`docs/decisions/M3-interfacce.md`).** Un solo kernel lineare a pesi fissi scelto in D3 fra i candidati lineari; RCD misurato in D3 come riferimento di caratterizzazione (classe C, fuori da P0, solo nell'harness e sulle fixture di sviluppo, con la stessa definizione delle metriche dei candidati lineari); se il divario di RCD sul miglior candidato lineare supera il margine scritto in D1, il coordinatore propone l'unità P1 edge-aware (opzione B) con il suo contratto e lo dice all'utente. L'emendamento di `plans/M3a.md` riga 243 resta non applicato per questo motivo; il drizzle resta F-STK-06 in M6.e.
 
+**Rettifica (deciso dal coordinatore, punto 74 b).** La caratterizzazione con RCD non si fa: non esiste una specifica di RCD fuori dal codice GPL-3.0, e nessun harness derivato da quel codice entra nel repository. D3 caratterizza solo i candidati ammessi di C-03 (§4.1); il divario con un metodo edge-aware resta non misurato, limite dichiarato in C-03 §9.6. Malvar-He-Cutler esce dai candidati per brevetto attivo (punto 74 a).
+
 **Domanda.** Il metodo P0 del debayer è un kernel lineare a pesi fissi (ADR-09.b) o un metodo edge-aware come RCD, con il drizzle CFA per lo stacking?
 
 **Fatti.**
@@ -82,6 +84,8 @@ Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (registro, appendice D; �
 
 **DECISA: A, con la riga di un campione d'uscita invalido = (i), coordinatore, punto 69 (`docs/decisions/M3-interfacce.md`).** Unione dei bit dei campioni del supporto, supporto fuori immagine → bit 9, campione e varianza NaN sui piani invalidi, nessuna rinormalizzazione; `demosaic_rows` su un campione d'uscita invalido si ferma con errore tipizzato `invalid_input` (codice di C-03), mai una riga vuota e mai `std::optional`.
 
+**Precisazione (C-03 §7 e §15, precisazione 2; la giudica la review di C-03).** In un'immagine alta una riga (N×1 in larghezza×altezza) un supporto tutto orizzontale, come Gr → R di `K-BIL`, è completo e il campione è valido; vale la regola generale (bit 9 solo se il supporto esce dall'immagine), non «ogni campione interpolato ha il supporto incompleto».
+
 **Domanda.** Che cosa fa il kernel quando il supporto esce dall'immagine o contiene campioni invalidi?
 
 **Fatti.**
@@ -120,7 +124,7 @@ Effetto sul piano: D4a ridotta ai tipi `demosaic` (§5, §6.1, §7).
 **Fatti.**
 - ADR-06 «Lettura a blocchi degli ingressi» (`ADR-06-budget-scheduler.md` righe 247-256): passata P0 dell'intero file con SHA-256 di ogni blocco registrato; ogni lettura successiva di un blocco ha lo SHA-256 uguale a quello di P0, altrimenti `integrity`, `input.consumed_digest` (`fits_blocks.cpp:347`). Il testo parla di blocchi che non si sovrappongono.
 - `read_fits_rows(input, layout, y0, rows, …)` (dichiarata in `src/core/include/astro/fits.hpp:173`, definita in `fits.cpp:821`) legge finestre di righe arbitrarie, senza verifica del digest. La lettura verificata contro il digest di P0 passa da `read_tile` (`src/core/include/astro/fits_blocks.hpp:61`), che legge un blocco intero di P0.
-- Il kernel ha raggio 1 (bilineare) o 2 (Malvar-He-Cutler 5×5): un blocco di righe d'uscita richiede `r` righe sopra e sotto.
+- Il kernel ha raggio 1 (bilineare) o 2 (Malvar-He-Cutler 5×5): un blocco di righe d'uscita richiede `r` righe sopra e sotto. Rettifica (punto 74 a; C-03 §4.1): i candidati sono `K-BIL` (`r` = 1), `K-FS3` (2) e `K-FS11` (6); Malvar-He-Cutler è escluso. La regola dell'alone vale per ogni `r`.
 - ADR-06 ha un modello di memoria per la calibrazione a blocchi e per il master (R2.r), nessuno per un operatore con supporto spaziale.
 - Base comune (`plans/M3.md` riga 39-45): una slice non modifica i confini; se serve, il difetto è della base.
 
