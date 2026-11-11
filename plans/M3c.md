@@ -54,7 +54,7 @@ Contratto letto; test scritti da un agente diverso dall'autore del codice e vist
 
 ## 5. Unità (ordine topologico)
 
-Ordine: **{C0a, C0b, C1, C2a → C2b, test di C12}** (testo, fixture e test rossi, anche prima del Gate M3.b) → **C3 → C4 → C5 → C6 → C7 → C8 → C11b → C13 → gate**. Rami: **C4v** (portata della varianza) dopo il ff del Gate M3.b, in parallelo con C3 e C4 (file distinti), fusa prima di C5, che è la prima unità `.b` a scrivere il campo; **C12** (codice, una riga) dopo il ff del Gate M3.b; **C9r** (regione nell'analisi e nella selezione) dopo C4; **C9** dopo C4 e C9r (riusa la funzione pura di C4; stesso `calibration_analysis.cpp` di C9r), prima di C7; **C11a** dopo C0b, l'emendamento ADR-06 della mappa e il Gate M3.b (operatore proprio, non usa la ricetta di C3), con la sua voce del registro fusa prima che C7 tocchi `job_types.cpp`; **C10** (solo test) dopo C1, C5 e C9.
+Ordine: **{C0a, C0b, C1, C2a → C2b, test di C12}** (testo, fixture e test rossi, anche prima del Gate M3.b) → **C3 → C4 → C5 → C6 → C7 → C8 → C11b → C13 → gate**. Rami: **C4v** (portata della varianza) dopo il ff del Gate M3.b, in parallelo con C3 e C4 (file distinti), fusa prima di C5, che è la prima unità `.b` a scrivere il campo; **C12** (codice, una riga) dopo il ff del Gate M3.b; **C9r** (regione nell'analisi e nella selezione) dopo C4; **C9** dopo C4 e C9r (riusa la funzione pura di C4; stesso `calibration_analysis.cpp` di C9r), fusa dopo C6 (la parte ledger di T-M3C-VAR-04 legge le voci della `.b` che costruisce C6), prima di C7; **C11a** dopo C0b, l'emendamento ADR-06 della mappa e il Gate M3.b (operatore proprio, non usa la ricetta di C3), con la sua voce del registro fusa prima che C7 tocchi `job_types.cpp`; **C10** (solo test) dopo C1, C5 e C9.
 
 Parallelismo (al massimo quattro unità attive, mai due sugli stessi file sorgente; un solo agente per worktree):
 
@@ -64,8 +64,8 @@ Parallelismo (al massimo quattro unità attive, mai due sugli stessi file sorgen
 | 1 | C3, C4v, C11a, C12 | `calibration_b.hpp`, `calibration_b_node.cpp`; `image.hpp`, `image.cpp`, `fits.cpp`, `fits_blocks.cpp`, `calibration.cpp`, `calibration_blocks.cpp`, `master.cpp`; `bad_pixel_map.*`, voce in `job_types.cpp`; `sqlite_dag_store.cpp` | test di C4 appena `calibration_b.hpp` è committato |
 | 2 | C4, C4v (se non chiusa), C11a | `calibration_b_flat.cpp`, `calibration_internal.hpp`; file di C4v; `bad_pixel_map.*` | test di C5, C9r e C9 appena l'interfaccia della funzione pura di C4 è committata |
 | 3 (C4v fusa) | C5, C9r, C11a | `calibration_b_kernel.cpp`, `calibration_internal.hpp`; `calibration_analysis.cpp`, `calibration_analysis.hpp` | test di C6; test di C10 (protocollo C1 congelato) |
-| 4 | C6, C9 | `calibration_b_report.cpp`, `calibration_report.cpp`; `calibration_analysis.cpp`, `calibration_covariance.cpp` | test di C7 |
-| 5 | C7, C10 | `calibration_b_job.cpp`, `job_types.cpp`, `calibration_blocks.cpp`; solo test | test di C8 |
+| 4 | C6, C9 (C9 si fonde dopo C6: parte ledger di T-M3C-VAR-04) | `calibration_b_report.cpp`, `calibration_report.cpp`; `calibration_analysis.cpp`, `calibration_covariance.cpp` | test di C7 |
+| 5 | C7, C10 | `calibration_b_job.cpp`, `job_types.cpp`, `calibration_blocks.cpp`, `resources.cpp` (dominio di `normalization_channels`); solo test | test di C8 |
 | 6 | C8, C10 | job e voce RAW; solo test | test di C11b e C13 appena l'interfaccia del job è committata |
 | 7 | C11b, poi C13 | kernel e nodo per la marcatura della mappa; solo test | — |
 
@@ -194,7 +194,7 @@ Dopo C6 e C9; dopo l'emendamento ADR-06 di C0a.
 ID: ADR-16.b §b.1 punto 3, §b.8 (righe senza decoder), §b.9; C-01.b §7 (C7.3 nel preflight), §8; ADR-06 (emendamento di C0a); BASE §2-§3; F-IO-03 CL-11; F-IO-08 §7; ADR-17.b §b.3 (stop `calib.shared_input` nel preflight con la funzione di C9).
 
 Fa: job della ricetta `.b`: lettura verificata degli ingressi FITS, master del prodotto `from_node` con i controlli di R2 (slot `current`, artefatto, descrittore); preflight che riesegue l'analisi sugli ingressi del nodo, `require_admissible` e `verify_selection`; ogni differenza è P-LOST con `predicate` e `prerequisite` nel contesto; effetti di §b.8 (0 uscite, 0 nodi, ledger non convertito, ricetta intatta nel report d'errore); pianificatore con lo slot `bias`; blocchi e worker; voce FITS della `.b` nel registro con varianti `intera` e `blocchi` e il job minimo di L8 (master esterni dichiarati, come `make_calibration` della `.a`, che resta con kernel e nodo propri, L1; la sua uscita porta `ASTRVSCP` da C4v); suite di conformità.
-Test: T-M3A-CAL-05; T-M3A-C01-11; T-M3A-C01-07 (`calib.coverage_input` nel preflight, 0 calcoli); T-M3C-VAR-04 (parte del preflight: `calib.shared_input` con i digest comuni); T-M3C-MEM-01; T-M3C-JOB-01 (voce FITS).
+Test: T-M3A-CAL-05; T-M3A-C01-11; T-M3A-C01-07 (`calib.coverage_input` nel preflight, 0 calcoli); T-M3C-VAR-04 (parte del preflight: `calib.shared_input` con i digest comuni); T-M3C-MEM-01 (compreso `Cn` = 0 della `.b` con `flat.none`, rifiutato per la `.a`: dominio di `normalization_channels` in `block_bounds` esteso qui, ADR-06 «Ingressi e slot»); T-M3C-JOB-01 (voce FITS).
 
 ### C8. Light RAW nel job, checkpoint e resume — ~300 righe
 
@@ -203,7 +203,7 @@ Dopo C7.
 ID: ADR-16.b §b.7 (stato e identità del light nei parametri; `calib.decoder_state_changed`), §b.8 (righe del decoder; decodifica fallita, ADR-08.b §2.5); ADR-08.b §2.8 (prenotazione del chiamante); L4; ADR-06 R3.2 (checkpoint), R3/R4 (resume).
 
 Fa: light RAW letto, verificato e decodificato secondo L4 (con A, come i frame RAW del master in B16: decodifica in `prepare`, `S·4` byte di f32 e `S·2` di maschera nello spill, fasce con `read_spill_rows`), con riverifica in `finalize`; senza spill stop prima di ogni lettura; voce RAW del registro col job minimo di L8 e L14 (solo master del prodotto da RAW: un light RAW non si combina con master esterni, ADR-16.b §b.14), nella forma decisa in L8; checkpoint e resume della ricetta `.b`.
-Test: T-M3A-CAL-09 (parte M3.c: preflight all'esecuzione nel job, campo diverso nel contesto); T-M3A-CAL-10 (identica: uscita bit-identica; catena, parametro o stato del decoder diversi: `resume_mismatch`, nessun task); T-M3C-JOB-01 (voce RAW); T-M3A-C01-04 su light RAW attraverso il job (`b → b + 16`), sulle catene che un light RAW raggiunge (L14); T-M3A-C01-05 attraverso il job col criterio emendato in C0a (`light.none` × {`flat.dark_flat`, `flat.bias`}, e `light.none` + `flat.none`).
+Test: T-M3A-CAL-09 (parte M3.c: preflight all'esecuzione nel job, campo diverso nel contesto); T-M3A-CAL-10 (identica: uscita bit-identica; catena, parametro o stato del decoder diversi: `resume_mismatch`, nessun task); T-M3C-JOB-01 (voce RAW); T-M3A-C01-04 su light RAW attraverso il job (`b → b + 16`), sulle catene che un light RAW raggiunge (L14); T-M3A-C01-05 attraverso il job col criterio emendato in C0a (`light.none` × {`flat.dark_flat`, `flat.bias`}, e `light.none` + `flat.none`); T-M3C-MEM-01 (parte light RAW: `P_L` in `shared_b'`, `Z'`, stop `calib.raw_requires_spill` anche con checkpoint dichiarato, `spill.quota_exceeded`; allineamento della review di C0a).
 
 ### C9r. Regione di normalizzazione nell'analisi e nella selezione — ~200 righe
 
@@ -216,12 +216,12 @@ Test: T-M3C-REG-01 (parte dell'analisi e della selezione: `N_c` dalla sola regio
 
 ### C9. Disgiunzione dei frame dei master e covarianza per riferimento — ~300 righe
 
-Dopo C4 e C9r; prima di C7.
+Dopo C4 e C9r; fusa dopo C6 (parte ledger di T-M3C-VAR-04: le voci della `.b` le costruisce C6); prima di C7.
 
 ID: ADR-17.b §b.3 (H-IND, covarianza fra light con master comuni, rappresentazione senza piani nuovi); ADR-16.b §b.3 (`shared_input`); L10, L13.
 
 Fa: nell'analisi, confronto degli insiemi di digest dei frame sorgente dei master del prodotto fra slot diversi e col digest del light; intersezione → le ricette che usano entrambi escono dall'insieme ammissibile con `shared_input` (per ricetta, non per candidato; `B` in due catene non è un'intersezione); funzione pura riusata dal preflight di C7; valutatore per riferimento `Cov(C_i(x), C_j(x)) = Σ ρ_i,M ρ_j,M Var(M)` dai light calibrati, dai master e dalle ricette (L10), con `Fc`, `N` e `Q` per pixel (ADR-17.b §b.2) ricalcolati dalla funzione pura di C4 sugli ingressi del flat: il light calibrato non li porta.
-Test: T-M3C-VAR-04 (parte dell'analisi); T-M3C-VAR-03 criterio (C) sul valutatore, contro l'oracle esatto della fixture; T-M3A-CAL-01 rieseguito (esiti invariati senza intersezioni).
+Test: T-M3C-VAR-04 (parte dell'analisi, compresi default e ledger con `shared_input` per ricetta, criterio emendato da L13 in C0a; la parte ledger dopo C6); T-M3C-VAR-03 criterio (C) sul valutatore, contro l'oracle esatto della fixture; T-M3A-CAL-01 rieseguito (esiti invariati senza intersezioni).
 
 ### C10. Monte Carlo della covarianza — ~300 righe, solo test
 
@@ -243,7 +243,7 @@ Test: T-M3C-BPM-01…04 (ID e criteri fissati da C0b): posizioni note esatte, co
 Dopo C8 e C11a.
 
 ID: F-CAL-04 (uso della mappa, propagazione); ADR-03.b (marcatura di C0b); ADR-16.b §b.8 (P-LOST esteso all'artefatto della mappa).
-Fa: slot opzionale della mappa nella ricetta `.b` (chiave), compatibilità di geometria, `roi` e CFA, marcatura nella maschera di uscita, conteggio dedicato nel report, P-LOST sull'artefatto, lettura nel job, maschera scritta nel FITS e riletta. Nessuna interpolazione. La propagazione allo stack la verifica M3.h (§12): qui si prova che la marcatura cade nell'insieme che lo stack scarterà (lo fissa C-07), cioè che il pixel ha un bit acceso, campione e varianza NaN (invarianti di ADR-03, T-M2A-08) e conta in `invalid_pixels`.
+Fa: slot opzionale della mappa nella ricetta `.b` (chiave), compatibilità di geometria, `roi` e CFA, marcatura nella maschera di uscita, conteggio dedicato nel report, P-LOST sull'artefatto, lettura nel job, maschera scritta nel FITS e riletta. Avviso `bpm_map_majority` nel report della `.b` (definito dal contratto della mappa di C0b): lavoro di C11b. Nessuna interpolazione. La propagazione allo stack la verifica M3.h (§12): qui si prova che la marcatura cade nell'insieme che lo stack scarterà (lo fissa C-07), cioè che il pixel ha un bit acceso, campione e varianza NaN (invarianti di ADR-03, T-M2A-08) e conta in `invalid_pixels`.
 Test: T-M3C-BPM-05 (maschera di uscita = unione esatta, marcatura riletta dal FITS; pixel marcato solo dalla mappa con campione e varianza NaN e contato fra gli invalidi), T-M3C-BPM-06 (mappa incompatibile, artefatto cambiato dopo la scelta → P-LOST); T-M3A-C01-09 esteso alla marcatura; T-M3C-MEM-01 esteso allo slot della mappa.
 
 ### C12. Punto di iniezione per `settle()` — ~150 righe di test, una riga di codice
@@ -252,7 +252,7 @@ Test prima, anche prima del Gate M3.b: rossi, perché il sito non esiste. Codice
 
 ID: BASE OB-01, OB-02 (arresto registrato; eccezione secondaria mai al posto dell'originale), con l'emendamento di C0a; limite di `docs/evidence/M2-gate.md` riga 372.
 Fa: `check_fault("job.finish")` in `sqlite_dag_store::finish_job` (`src/core/sqlite_dag_store.cpp:270` su `m3b-gate`), dentro la transazione e prima di `tx.commit()`, come gli altri punti dello store (`commit.*` in `sqlite_files.cpp`, `relink.*` in `sqlite_relink.cpp`, `backup.*`, `migration.statement`, `classify.insert`). Nessun cambio di firma, nessun cambio di comportamento senza injector. Nello store SQLite `finish_job` lo chiama solo `settle()` (`job.cpp:75`): il percorso riuscito chiude il job dentro la transazione del commit (`sqlite_files.cpp:190`).
-Test: T-M3C-SETTLE-01: guasto a `job.finish` dentro `stopped`, `unexpected` e `stop_before_work` (`src/core/job.cpp`); l'injector conta le occorrenze di `job.finish` e fallisce su quella della chiamata di `settle()` che il caso vuole colpire; l'eccezione originale si propaga invariata, diagnosi su stderr, nessun artefatto pubblicato, job lasciato `running` nello store (la transazione non si chiude), su ogni tipo del registro. Mutazione con `tools/mutate.sh` sulla riga nuova (sito tolto o spostato dopo il commit: il test fallisce). `codegraph impact finish_job` prima del codice; si rilanciano i test che elenca e la suite di conformità.
+Test: T-M3C-SETTLE-01: guasto a `job.finish` dentro `stopped`, `unexpected` e `stop_before_work` (`src/core/job.cpp`); l'injector conta le occorrenze di `job.finish` e fallisce su quella della chiamata di `settle()` che il caso vuole colpire; l'eccezione originale si propaga invariata in `stopped` e `unexpected`, mentre in `stop_before_work` uno `stop_error` si rilancia con la stessa categoria e lo stesso codice e il contesto `registrazione_arresto` aggiunto (`rethrow_with_record_failure`, `job.cpp:178-190`, chiamato a `:219`); diagnosi su stderr, nessun artefatto pubblicato, job lasciato `running` nello store (la transazione non si chiude), su ogni tipo del registro. T-M3C-SETTLE-02 (L6 bis, BASE OB-02): guasto su `job.finish` dopo un arresto di `work` → si propaga l'arresto originale; il job riletto dal file con una connessione nuova in sola lettura è `running`; nessuna provenance nuova per il nodo; parametrizzato sui tipi del registro. Mutazione con `tools/mutate.sh` sulla riga nuova (sito tolto o spostato dopo il commit: il test fallisce). `codegraph impact finish_job` prima del codice; si rilanciano i test che elenca e la suite di conformità.
 
 ### C13. Otto combinazioni dall'analisi all'esecuzione e dato reale — ~300 righe, solo test
 
@@ -291,11 +291,12 @@ Già nella matrice con criteri fissati nei contratti (questo piano non li ridefi
 | ID | Verifica | Unità |
 |---|---|---|
 | T-M3C-NODE-01 | Nodo `.b`: stessa ricetta stessa chiave; ogni catena, parametro, slot, stato del decoder o `frame_decoder_states` del master cambiato cambia la chiave; slot non usati assenti; stop di §b.9 senza nodo | C3 |
-| T-M3C-REG-01 | Regione di normalizzazione: `N` solo dai pixel validi della regione; regione fuori immagine o non allineata al periodo CFA → stop; regione senza pixel validi → `calib.normalization_invalid`; chiave diversa per regioni diverse; nell'analisi `N_c` del controllo termico dalla sola regione e regione della selezione uguale a quella del nodo | C4 (calcolo), C9r (analisi e selezione) |
-| T-M3C-MEM-01 | Piano della calibrazione `.b` con lo slot `bias` (e la mappa, dopo C11b): minimo − 1 → stop prima di ogni prenotazione; minimo → termina | C7, C11b |
+| T-M3C-REG-01 | Regione di normalizzazione: `N` solo dai pixel validi della regione; regione fuori immagine o non allineata al periodo CFA → stop; regione senza pixel validi → `calib.normalization_invalid`; chiave diversa per regioni diverse; nell'analisi `N_c` del controllo termico dalla sola regione e regione della selezione uguale a quella del nodo; casi della selezione e regione non applicabile di ADR-16.b §b.15 | C4 (calcolo), C9r (analisi e selezione) |
+| T-M3C-MEM-01 | Piano della calibrazione `.b` con lo slot `bias` (e la mappa, dopo C11b): minimo − 1 → stop prima di ogni prenotazione; minimo → termina | C7, C8 (light RAW), C11b |
 | T-M3C-MEM-02 | Piano del job della mappa (ADR-06, C0b): minimo − 1 → stop prima di ogni prenotazione; minimo → termina | C11a |
 | T-M3C-JOB-01 | Voci `.b` (FITS e RAW) nella suite di conformità: ambiente FP, cancel, budget, input corrotto, nessun artefatto su errore | C7, C8 |
-| T-M3C-SETTLE-01 | `settle()` che fallisce (guasto al sito `job.finish`, contato per occorrenza): arresto originale propagato invariato, nessun artefatto | C12 |
+| T-M3C-SETTLE-01 | `settle()` che fallisce (guasto al sito `job.finish`, contato per occorrenza): arresto originale propagato invariato (in `stop_before_work` stessa categoria e codice, contesto `registrazione_arresto` aggiunto), nessun artefatto | C12 |
+| T-M3C-SETTLE-02 | Chiusura del job fallita dopo un arresto di `work` (L6 bis): arresto originale propagato; job riletto con connessione nuova in sola lettura `running`; nessuna provenance nuova per il nodo | C12 |
 | T-M3C-SAT-01 | Saturazione valutata per ruolo nel report della `.b`, letta dal nodo dell'uscita: `true` con `saturation_adu` dichiarato e bit `saturated` nelle posizioni note; `false` con `saturation_not_evaluated` nel ledger | C6 |
 | T-M3C-BPM-01…06 | Rilevazione, bordi, stop, uso nella calibrazione, P-LOST della mappa (criteri in C0b) | C11a, C11b |
 | T-M3C-REAL-01 | PUB-LFC-01: righe DFB ottenibili e omissioni dichiarate su 111; ledger, report e coerenza, senza verità | C13 |
@@ -308,14 +309,15 @@ Già nella matrice con criteri fissati nei contratti (questo piano non li ridefi
 | F-CAL-02, F-CAL-02.b | T-M3C-NODE-01; T-M3A-CAL-03, T-M3A-C01-04, 08; T-M3A-CAL-04, T-M3A-C01-05, T-M3A-TYP-17; T-M3A-CAL-05, T-M3A-C01-07, 11, T-M3C-MEM-01, T-M3C-JOB-01; T-M3A-CAL-09, T-M3A-CAL-10; T-M3A-C01-10, T-M3C-REAL-01 | C3, C5, C6, C7, C8, C13 |
 | F-CAL-04 | T-M3C-BPM-01…06, T-M3C-MEM-02 | C11a, C11b |
 | F-CAL-06, F-CAL-06.b | T-M3C-VAR-01…04, T-M3A-C01-08 | C4, C5, C6, C7, C9, C10 |
-| ADR-16.b | righe di `M3b.tsv` più T-M3C-NODE-01, T-M3A-CAL-03, 04, 05, 10 | C3…C8 |
+| ADR-16.b | righe di `M3b.tsv` più T-M3C-NODE-01, T-M3A-CAL-03, 04, 05, 10, e i test con ADR-16.b nella colonna «Contratto» della matrice: T-M3A-TYP-17, T-M3C-REG-01, T-M3C-SAT-01, T-M3C-JOB-01, T-M3C-REAL-01, T-M3C-VAR-04 | C3…C9, C9r, C13 |
+| D-16 | righe di `M3b.tsv` più T-M3C-VAR-04 (default con `shared_input` per ricetta, L13) | C9 |
 | ADR-03.b | righe di `M3b.tsv` più T-M3A-TYP-06 (parte M3.c), T-M3A-TYP-17 | C4v, C5, C6 |
 | ADR-17.b, D-17.b | T-M3C-VAR-01…04; T-M3A-TYP-06 (parte M3.c, stop su `marginal` di §b.8) | C4, C4v, C5, C6, C7, C9, C10 |
-| C-01.b | T-M3A-C01-04, 05, 07…11 (parti M3.c), T-M3C-SAT-01, più le righe C01 già verdi in M3.a | C5…C8, C13 |
+| C-01.b | T-M3A-C01-04, 05, 07…11 (parti M3.c), T-M3C-SAT-01, T-M3C-REG-01 (§8), T-M3C-REAL-01, più le righe C01 già verdi in M3.a | C4, C5…C8, C9r, C13 |
 | ADR-09.b, D-09.b | righe di `M3b.tsv` più i test statistici eseguiti dalla slice: T-M3C-VAR-02, 03 (MC-lin) e i test della formulazione P0 della mappa (ID di C0b); T-M3-ADR09-01 solo se è già un test ctest (stadio Gate M3, riga 284 della matrice) | C10, C11a |
 | M3.c | aggregato, nessun test; record `M3-c.md` | gate |
 
-T-M3C-SETTLE-01 chiude un limite del gate M2, non un ID del registro: nessuna riga nella mappa (che rifiuta ID sconosciuti), record in `M3c-C12.md`.
+T-M3C-SETTLE-01 e T-M3C-SETTLE-02 chiudono un limite del gate M2, non un ID del registro: nessuna riga nella mappa (che rifiuta ID sconosciuti; una riga di commento lo dice), record in `M3c-C12.md`.
 
 - **Fixture**: `FIX-SYN-CAL-08` (C2a e C2b, parte scena; B2 di M3.b, parte master); DNG sintetici di T-M3A-RAW-02 per il light RAW. Verità scritta nel test, mai col codice del prodotto.
 - **Classi delle soglie** (ADR-09.b §b.3, assegnazioni di C-01.b §9 e ADR-09.b §b.5): B per T-M3A-C01-07, 09, 11, CAL-04, 05, 10, VAR-04 e i test nuovi binari; E per C01-04, 05, 08, 10 e CAL-03; regola I per VAR-01 non dyadic; MC-lin per VAR-02, 03; C per il flat residuo delle ricette con omissione; R per PUB-LFC-01.
@@ -331,7 +333,7 @@ Il contratto non le decide: fatti, opzioni e raccomandazione in `docs/decisions/
 - **L3** — bad pixel map: nessun contratto, nessuna formulazione P0, nessun bit dedicato (bit nuovo o riuso di `master_invalid`/`source_flagged`). Prima di C0b, C11a.
 - **L4** — light RAW nel job `.b`: lettura, spill, memoria. Prima di C8 (testo in C0a).
 - **L5** — percorso AVX2 delle catene `.b`. Prima di C5.
-- **L6** — punto di iniezione per `settle()`. Prima di C12. Decisa: sito `job.finish` in `sqlite_dag_store::finish_job` (la sottoclasse dello store non è istanziabile), modifica dichiarata della base.
+- **L6** — punto di iniezione per `settle()`. Prima di C12. Decisa: sito `job.finish` in `sqlite_dag_store::finish_job` (la sottoclasse dello store non è istanziabile), modifica dichiarata della base. L6 bis (chiusura del job fallita), decisa durante il giro di correzioni di C0a: A + C, limite dichiarato in OB-02 e stato `running` persistito, T-M3C-SETTLE-02.
 - **L7** — composizione del nodo dalla selezione; un light per nodo. Prima di C3.
 - **L8** — voci del registro e job minimo `.b`, con la forma del job minimo della voce RAW (factory o emendamento di BASE §3.1). Prima di C7 (voce FITS) e C8 (voce RAW).
 - **L9** — T-CAL-08: stadio M3.s nel registro, M3.c nella matrice e in §21.5. Prima del gate.
@@ -349,7 +351,7 @@ Criterio di uscita (§21.5 riga 2685; `plans/M3.md` riga 77): **T-CAL-08: otto e
 2. Test del gate: T-M3A-C01-10 e T-CAL-08 nella forma decisa in L9 (con A la parte M3.c, sintetica e dato reale ottenibile; con B intero) (otto esiti); T-M3A-CAL-03 e T-M3A-C01-04 (nessuna doppia sottrazione, nero non sottratto); T-M3C-VAR-01…04 e T-M3A-C01-08 (varianza propagata); T-M3A-CAL-05 e la parte M3.c di T-M3A-CAL-09 (P-LOST); T-M3A-CAL-10 (resume).
 3. Tutti gli altri test di §7 passati, compresi T-M3A-TYP-17 (`measure` dell'uscita `.b`), T-M3A-TYP-06 parte M3.c (C4v, C5), T-M3C-SAT-01, T-M3C-BPM-01…06 e T-M3C-MEM-02 (F-CAL-04 è P0: senza, il gate resta aperto).
 4. Rieseguiti: T-M2E-*, T-M2R2-*, T-M2R3-* (uscite `.a` bit-identiche alla linea di base fissata dopo C4v), T-M3A-CAL-01, 02, 06, 08, T-M3A-C01-01, 02, 03, 06, T-M3A-TYP-12, T-M3BASE-23, T-M2F-02, suite di conformità.
-5. T-FBK-01 parte M3.c (riga «T-FBK-01 (parte M3.c)» aggiunta alla matrice da C0a): ogni guasto si inietta sul percorso del prodotto e nessun percorso alternativo parte. Test: T-M3A-CAL-05 (righe di §b.8), T-M3A-CAL-06 rieseguito sul nodo (flat `unknown` selezionato), T-M3C-BPM-06 (mappa cambiata), T-M3C-SETTLE-01 (`settle()` fallito).
+5. T-FBK-01 parte M3.c (riga «T-FBK-01 (parte M3.c)» aggiunta alla matrice da C0a): ogni guasto si inietta sul percorso del prodotto e nessun percorso alternativo parte. Test: T-M3A-CAL-05 (righe di §b.8), T-M3A-CAL-06 rieseguito sul nodo (flat `unknown` selezionato), T-M3C-BPM-06 (mappa cambiata), T-M3C-SETTLE-01 (`settle()` fallito), T-M3C-SETTLE-02 (chiusura del job fallita: job `running`, nessuna provenance nuova; L6 bis).
 6. Dato reale PUB-LFC-01 usato (T-M3C-REAL-01); senza, il gate resta aperto.
 7. `python3 -S tools/trace.py check --stage M3.c --map tests/trace/M3c.tsv --build-dir build/dev --ctest-junit <junit dev-full> --ctest-junit <junit release>` pulito, coi junit dei due run del punto 1 (il junit del preset dev non contiene gli slow, `tools/check.sh` riga 145), ogni ID di stadio e ogni prerequisito della mappa coperti; protocollo `M3c-protocollo.md` committato prima del primo record di misura.
 8. Review PASS per ogni unità (tetto 2 giri); build pulita dev e release.
