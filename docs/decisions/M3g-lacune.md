@@ -1,6 +1,6 @@
 # Lacune di M3.g: domande aperte per il coordinatore
 
-Stato: **APERTE**, salvo L5, L7 e L9, **decise dal coordinatore** con le decisioni sulle interfacce fra le slice dell'11/11/2026 (`docs/decisions/M3-interfacce.md`, citate come «decisione N» = punto N di quel file); la decisione 6 chiude anche la rappresentazione del WCS di L6. Per le altre fatti, opzioni e raccomandazione. Le decide il coordinatore in G0a (L6 in G0b; L1…L4 e L10 in G1), con le regole di `AGENTS.md` (decisione tecnica dopo le evidenze, registrata qui). Nessuna richiede l'utente: non toccano GUI, licenze irreversibili, costi o credenziali (WCSLIB è già adottata, LGPL-3.0-or-later, `docs/licenses.md` riga 115).
+Stato: le lacune L1…L16 sono **decise dal coordinatore** (L16 trovata in G0a e decisa nella sua revisione): L5, L7 e L9 con le decisioni sulle interfacce fra le slice (`docs/decisions/M3-interfacce.md`, citate come «punto N» = punto N di quel file; la decisione 6 chiude anche la rappresentazione del WCS di L6), le altre al punto 76. Fatti, opzioni e raccomandazioni restano scritti sotto; ogni lacuna porta la riga «DECISA» e le opzioni superate sono dichiarate tali. Le decisioni sono registrate nell'unità G0a; i contratti le recepiscono in G0b (ADR-10 parte WCS) e G1 (C-06). Un cambio rispetto alle raccomandazioni: L6 (TAN scritta dal progetto, WCSLIB solo oracolo nei test: A + D + E al posto di A + C + E). La regola di parità del punto 88 (consumatore dell'artefatto della registrazione) è registrata in L5. Nessuna richiede l'utente: non toccano GUI, licenze irreversibili, costi o credenziali. I numeri dei conti (modello di memoria del job, limiti di `max_file_bytes`, tabelle) si riproducono con `python3 -S tools/m3g_conti.py`.
 
 Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§8.6-§8.7 righe 990-1067, §10.6-§10.7 righe 1420-1453, F-REG-03 riga 1855, riga 556, registro); `docs/contracts/ADR-17-varianza.md`, `ADR-03-pixel-maschere.md`, `ADR-09-algoritmi.md`, `ADR-07-cpu-simd.md`, `ADR-06-budget-scheduler.md`, `BASE-confini.md`, `U12-third-party.md`, `C-01-calibrazione-light.md`; `docs/decisions/D-08-dataset.md`, `D-17-covarianza.md`; `plans/M3.md`, `plans/M3a.md`; codice letto sul checkout principale, albero `2f4d34e` (`codegraph explore`, `codegraph impact`, `grep`). Ricerche fatte per «C-06», «ADR-10», «resampl», «M3.g», «WCS» in `docs/contracts/`, `docs/decisions/`, `docs/datasets/`: risultati citati sotto; `docs/contracts/` non contiene né C-06 né ADR-10.
 
@@ -27,6 +27,8 @@ Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§8.6-§8.7 righe 990-10
 
 **Blocca altre slice.** H2b di M3.h (oracle di ADR-17.b §b.6 dalle righe di C-06). Da decidere prima di H2b (in G1).
 
+**DECISA: A, coordinatore, punto 76** (le opzioni B, Lanczos con `sin` scritto dal progetto, e C, senza Lanczos, sono superate). Nearest, bilineare, bicubica di Keys con `a = −1/2`, Lanczos-3 da tabella fissa a fasi quantizzate con tap normalizzati a somma 1 sull'interno; Drizzle fuori (P1). La tabella la genera uno script in `tools/` (`python3 -S`, solo libreria standard, aritmetica razionale o decimale con bound), scritto in G1 insieme a C-06 con l'impronta SHA-256 della tabella nel contratto; è indipendente dall'oracle di G3b: l'oracle valuta il kernel in intervalli con un metodo diverso, non legge la tabella e non condivide codice con lo script. Regola di parità del nearest (fase esattamente a metà fra due campioni) e della fase di tabella a metà fra due righe: una regola sola per caso, fissata in C-06 e nella chiave del nodo (lo shift di 0,5 pixel è un caso diadico delle fixture). La quantizzazione della fase entra nel bound di discretizzazione, separata dall'arrotondamento. Precisazione del punto 52 (b): per Lanczos vale come «nessuna dipendenza da K2a»; il prodotto non chiama `sin` per il kernel. La libm resta per la TAN di ADR-10 (`sin`, `cos`, `atan2`, `asin`), con le tolleranze dei contratti. Unità: G1 (campo 8 di C-06 e generatore), G4 (pesi), G3b (oracle). Nessun confine condiviso toccato.
+
 ---
 
 ## L2. Verità della brillanza e del flusso; grandezza conservata
@@ -36,7 +38,7 @@ Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§8.6-§8.7 righe 990-10
 **Fatti.**
 - §8.6.2 (righe 1050): «Il flusso integrato si conserva quando la somma dei contributi tiene conto dell'area e del Jacobiano. La brillanza superficiale si conserva quando il valore medio per unità di area resta lo stesso. ... il contratto deve dire quale. Il test di flusso va fatto sull'unità dichiarata». F-REG-03 (riga 1855): «un test di conservazione del flusso e uno di brillanza sull'unità dichiarata passano».
 - Un interpolatore che campiona il campo dei valori dei pixel in `T(p)` approssima la brillanza (valore per unità di area d'ingresso); il flusso del pixel d'uscita è quella brillanza per `|det J(p)|`, con `J` il Jacobiano di `T_out_to_in`.
-- `pixel_unit` ha `adu`, `electron`, `dimensionless` (ADR-03 riga 61); nessun campo dichiara se un valore è per pixel d'ingresso o per pixel d'uscita. C-10.b (M3.s) scriverà `BUNIT`.
+- `pixel_unit` ha `adu`, `electron`, `dimensionless` (ADR-03 riga 61); nessun campo dichiara se un valore è per pixel d'ingresso o per pixel d'uscita. `BUNIT` è già interpretata come unità dei pixel (`fits_header.cpp:36`, valori ammessi `adu`, `electron`, `dimensionless`, ogni altro valore `unsupported`, `fits.bunit`): una grandezza conservata scritta dentro `BUNIT` sarebbe rifiutata dal lettore del progetto.
 - La verità della brillanza «media per unità di area» sull'impronta del pixel d'uscita differisce dal valore puntuale del campo filtrato a scatola in `T(p)` quando la scala non è 1: è un termine di modello, non solo di kernel.
 - Nel modo flusso le righe di `R` includono il fattore `|det J(p)|`, altrimenti `Σ r² v` sbaglia di `|det J|²` (deciso dal coordinatore, decisione 3).
 - Una grandezza dichiarata come campo dell'immagine e riletta dal file richiede che `is_interpreted` e `interpret_header` (`fits_header.cpp:298`; 10 sorgenti e 27 file di test) riconoscano la sua keyword, altrimenti finisce in `uninterpreted_keywords` e lo scrittore la emette due volte: è una modifica del confine del lettore FITS, dichiarata in G8 (piano §5).
@@ -49,6 +51,8 @@ Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§8.6-§8.7 righe 990-10
 **Raccomandazione: A.** I due gate restano separati e misurabili sullo stesso operatore; un frame letto da file dopo l'export conserva la dichiarazione (con B la perderebbe, perché la provenance non viaggia con l'immagine riletta), e lo stacking può rifiutare frame con grandezze diverse invece di mescolarle. Il costo di A è una modifica dichiarata del confine del lettore FITS (keyword interpretata nuova, nessun artefatto esistente cambia), non un motivo per scegliere B.
 
 **Blocca altre slice.** H3g e I7 di M3.h, IK7 di M3.k, `BUNIT` di C-10.b in M3.s. Da decidere prima di H3g, I7, IK7 e dell'unità di M3.s che scrive `BUNIT` (in G0a).
+
+**DECISA: A, coordinatore, punto 76** (le opzioni B, solo nella provenance, e C, un solo modo, sono superate). Nomi `surface_brightness` e `integrated_flux`, gli stessi in H3g, I7 e IK7. Keyword propria del prodotto `ASTRCONS`, fissata in ADR-03.b §b.20; **`BUNIT` resta `pixel_unit`**: M3.s allinea il suo §2 (la grandezza conservata non va in `BUNIT`) e la tabella dei rinvii di `plans/M3g.md` dice «grandezza conservata in `ASTRCONS`, unità in `BUNIT`». L'assenza del campo è uno stato dichiarato («non dichiarata»), mai un default: un'immagine mai ricampionata non lo porta, H3g confronta anche l'assenza, un passo che fa decadere la grandezza (IK7 di M3.k) la toglie e lo dichiara. Test: T-M3G-META-01 (campo e keyword, rilettura, valore ignoto), T-M3G-FLUX-01 e T-M3G-SB-01 (le due verità). Confini condivisi: ADR-03.b (campo e keyword, §b.8 e §b.20), BASE §1 (`is_interpreted` e `interpret_header` riconoscono la keyword).
 
 ---
 
@@ -72,6 +76,8 @@ Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§8.6-§8.7 righe 990-10
 
 **Blocca altre slice.** H2b e O4 di M3.h; L16 di M3.o. Da decidere prima di H2b, O4 e L16 (in G1).
 
+**DECISA: A, coordinatore, punto 76** (le opzioni B, solo `invalidate`, e C, politica fissata dal contratto, sono superate). Tre politiche scelte nel nodo senza default, regola di validità comune («nessun tap valido con peso non nullo» → uscita invalida con l'unione dei bit e `support_incomplete`), coverage sempre geometrica. Precisazione del punto 76: la riga di un campione d'uscita invalido (campione NaN) non esiste; chiederla è uno stop `invalid_input` con codice `resample.row_invalid_sample`, come il punto 69 per il debayer, così G7 e H7c non compongono mai righe di un campione assente (T-M3G-STOP-01, parte righe, G4). Il report conta i pixel validi con tap esclusi, per politica: con `renormalize` e `accept_flux_loss` su bicubica e Lanczos un tap escluso può stare fuori dall'impronta e la coverage non lo mostra; nessun bit nuovo (T-M3G-EDGE-01). Il trasferimento dei bit per unione conserva il motivo.
+
 ---
 
 ## L4. Algoritmo della coverage
@@ -90,6 +96,8 @@ Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§8.6-§8.7 righe 990-10
 **Raccomandazione: A.** La definizione è geometrica e per i modelli ammessi (tutti affini, decisione 5) è calcolabile esattamente: un'approssimazione non richiesta sarebbe una perdita di precisione evitabile. Il costo (celle toccate dall'impronta) è stimato, non misurato; se risultasse inaccettabile si riapre C-06, non si cambia metodo in silenzio.
 
 **Blocca altre slice.** O4 di M3.h e L16 di M3.o (politica dei pixel con coverage in `(0, 1)`). Da decidere prima di O4 di M3.h e di L16 di M3.o (in G1).
+
+**DECISA: A, coordinatore, punto 76** (l'opzione B, campionamento a sotto-punti, è superata). Precisazione del punto 76: «un arrotondamento» vale solo per la conversione finale al tipo dell'immagine. I vertici `T(p ± ½)`, le intersezioni del ritaglio e la formula dell'area si calcolano in f64 con arrotondamento a ogni operazione, e anche con rotazioni pitagoriche (`3/5`, `4/5`) i vertici non sono diadici: il bound di C-06 copre l'intera sequenza in f64 più la conversione finale (regola I di ADR-17.b §b.10 o bound analitico, classe E di ADR-09.b). Il valore della coverage è quindi di classe E, le proprietà (`[0, 1]`, coverage 0 → `support_incomplete`, coverage diversa dalla somma dei pesi) di classe B (emendamento della riga C-06 di ADR-09.b in G0a). Se il costo risultasse inaccettabile si riapre C-06, non si cambia metodo in silenzio.
 
 ---
 
@@ -110,6 +118,8 @@ Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§8.6-§8.7 righe 990-10
 - B. Il resampling riceve la trasformazione in una direzione qualsiasi e la inverte numericamente quando serve.
 
 **Esito: A ristretta ai modelli della decisione 5**, deciso dal coordinatore (decisioni 4, 5, 14). Euclidea e omografia non sono ammesse: con la lista di M3.f la composizione del WCS è sempre esatta e il rifit non è raggiungibile in P0 (divergenza da `plans/M3.md` riga 107 registrata nel piano, §12). C-06 campo 2 (G1), ADR-10 (G0b) e T-M3G-WCS-02 portano la convenzione delle coordinate. Dell'opzione A l'artefatto pubblicato da M3.f non porta stato né residui: nessun campo di stato (decisione 26), residui, match e supporto del fit nel report della registrazione (piano M3.f, §3 «Offerte a M3.g»), che G11 non legge.
+
+**DECISA: A ristretta ai modelli della decisione 5, coordinatore, punti 4, 5, 14 e 26** (le opzioni B, direzione qualsiasi invertita numericamente, e il resto della lista di M3.f oltre traslazione, similitudine e affine sono superate). **Parità, punto 88**: l'artefatto della registrazione porta il campo `parity` ∈ {`direct`, `mirrored`} e la definizione `x_frame = T(F x_ref)` con `F = diag(1, −1)` (riflessione `(x, y) → (x, −y)` sulle coordinate del riferimento, base 0) quando `parity = mirrored`; con `direct` `F` è l'identità e vale `x_frame = T(x_ref)`. Il consumatore applica `T∘F` e non reinterpreta: G4 espone la trasformazione composta come `T_out_to_in` (la parte lineare complessiva è `L_tot = L F`, il Jacobiano costante `|det J| = |det L_tot|`, e il segno di `det L_tot` è il segno atteso dalla parità: `direct` positivo, `mirrored` negativo); il trasferimento delle maschere e la coverage usano la stessa composizione. Il campo `parity` assente, o con un valore diverso dai due, è uno stop `invalid_input` con codice `resample.parity`, prima di ogni calcolo, mai la parità `direct` per default (NC-21). Test: T-M3G-SIG-02 (caso `mirrored` contro l'oracle razionale, con la riflessione omessa o applicata due volte che fallisce), T-M3G-STOP-01 (parità assente e valore ignoto: stop, 0 calcoli), T-M3G-E2E-01 (la registrazione di M3.f su un campo specchiato di `FIX-SYN-WARP-01`).
 
 ---
 
@@ -137,9 +147,11 @@ Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§8.6-§8.7 righe 990-10
 - E. Card WCS lette su richiesta da `header_cards`: per le card WCS `interpret_header` resta invariato e i report esistenti non cambiano. Stato del WCS e grandezza conservata sono invece campi dell'immagine con keyword proprie del prodotto, rilette dal file: `is_interpreted` e `interpret_header` le devono riconoscere, quindi anche con E G8 modifica il confine del lettore FITS (keyword interpretate nuove; `uninterpreted_keywords` cambia solo per i file che le portano, oggi nessuno).
 - F. Card WCS interpretate dal lettore FITS, con campo nell'immagine.
 
-**Raccomandazione: A + C + E** (invariata nella scelta; E corretta come sopra). A tiene l'unità piccola e lascia il colore a chi ne scrive i contratti; C segue la decisione già presa dall'audit e rispetta U12 con un oracle indipendente, e rispetta DEC-02 nella forma «controllati»: WCSLIB ha licenza verificata (`docs/licenses.md` riga 115) e il suo comportamento si verifica contro un oracle scritto dal progetto dalle formule di Calabretta e Greisen 2002 (G3b), più `third_party::verify_once()`; D sarebbe la forma «sviluppati», ammessa ma non richiesta. E limita la modifica del confine alle sole keyword nuove del prodotto, invece di far interpretare tutte le card WCS (F), che cambierebbe `uninterpreted_keywords` per ogni file reale con WCS. Rappresentazione P0 decisa dal coordinatore (decisione 6), sopra.
+**Raccomandazione (superata per l'implementazione dal punto 76): A + C + E** (invariata nella scelta; E corretta come sopra). A tiene l'unità piccola e lascia il colore a chi ne scrive i contratti; C segue la decisione già presa dall'audit e rispetta U12 con un oracle indipendente, e rispetta DEC-02 nella forma «controllati»: WCSLIB ha licenza verificata (`docs/licenses.md` riga 115) e il suo comportamento si verifica contro un oracle scritto dal progetto dalle formule di Calabretta e Greisen 2002 (G3b), più `third_party::verify_once()`; D sarebbe la forma «sviluppati», ammessa ma non richiesta. E limita la modifica del confine alle sole keyword nuove del prodotto, invece di far interpretare tutte le card WCS (F), che cambierebbe `uninterpreted_keywords` per ogni file reale con WCS. Rappresentazione P0 decisa dal coordinatore (decisione 6), sopra.
 
 **Blocca altre slice.** PU4, PU5, PU7 e PU8 di M3.p; Q3b, Q5 e QS1 di M3.q; H3g di M3.h; K1 di M3.k (forma del file ADR-10, con L14 di M3.k) e per K1 Q0b di M3.q. Da decidere prima di K1, PU4, PU5, PU7, PU8, Q3b, Q5, QS1 e H3g (in G0b).
+
+**DECISA: A + D + E, coordinatore, punto 76** (cambio rispetto alla raccomandazione C, che è superata; B e F sono superate). **Perimetro A**: il file `docs/contracts/ADR-10-colore-wcs.md` nasce in G0b con la parte WCS e una parte colore dichiarata da scrivere prima di C-09; le maschere sono rinviate alla sezione «Maschere» che scrive M3.j in J0 (punti 29 e 67 c), non ad ADR-03.b; l'alpha è rinviata ad ADR-03.b §b.5 e §b.12. **Implementazione D**: la TAN e la composizione sono scritte dal progetto dalle formule di Calabretta e Greisen 2002; WCSLIB 8.10 è l'oracolo indipendente dei test, con casi razionali, e il prodotto non la chiama (U12 riga 64 è rispettata); il collegamento statico esistente non cambia in questa slice (lo scollegamento di WCSLIB da `astrocore` e la parte WCSLIB di `verify_once` sono un emendamento del confine U12, non deciso qui). `plans/M3a.md` riga 232 («WCSLIB corrente nel prodotto (M3.g, M3.p)») è superata dal punto 76 e annotata; L9 di M3.p torna libera di usare WCSLIB come controllo incrociato; il punto 52 (b) è soddisfatto alla lettera. **Lettura E**: card WCS lette su richiesta da `header_cards`, `interpret_header` invariato per esse; stato del WCS e grandezza conservata sono campi dell'immagine con keyword proprie (ADR-03.b §b.20), quindi G8 modifica il confine del lettore FITS solo per quelle keyword. **ADR-10 fissa, con la fonte primaria (Greisen e Calabretta 2002, Paper I), la regola per `CD` presenti insieme a `CDELT` e per l'alias `RADECSYS`**: i light di PUB-REG-01 portano `CD1_1…CD2_2` con `CDELT1/2 = 2.0` (il fattore di binning, non una scala) e `RADECSYS` al posto di `RADESYS` (`docs/datasets/PUB-REG-01.md`; header di `EFOSC.2014-02-24T01:30:44.457.fits`); senza la regola il controllo strutturale marcherebbe `invalid` ogni light reale o lo leggerebbe male. Unità: G0b (contratto e regola), G8 (tipo, lettura, scrittura), G9. Test: T-M3G-WCS-01…04.
 
 ---
 
@@ -159,6 +171,8 @@ Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§8.6-§8.7 righe 990-10
 - B. Il resampling si ferma se il WCS d'ingresso esiste e non si può comporre. Blocca immagini senza bisogno di WCS (registrazione relativa) per un dato che nessuno usa: è un arresto senza causa scientifica.
 
 **Esito: deciso dal coordinatore** (decisioni 5 e 6). G-WCS = controllo strutturale più stato; il resampling non si ferma per il WCS, scrive lo stato; si fermano i consumatori. Il WCS dell'uscita è quello del frame di riferimento e il composto del singolo frame è solo diagnostica nel report, senza soglia; con i soli modelli affini di P0 il rifit non è raggiungibile, quindi nessuna tolleranza del rifit né griglia di rifit in ADR-10 (resta la griglia fissa dei punti su cui si misura lo scarto diagnostico). La parte (1) di A comprende la coerenza del WCS con la geometria dell'immagine (`WCSAXES`, `NAXISn`); il caso resta in T-M3G-WCS-03. La parte (2) di A è sostituita dallo stato del WCS del riferimento. Divergenze registrate in §12 del piano.
+
+**DECISA: A ristretta, coordinatore, punti 5 e 6** (l'opzione B è superata).
 
 ---
 
@@ -180,6 +194,8 @@ Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§8.6-§8.7 righe 990-10
 
 **Raccomandazione: A**, estesa ai metadati di campionamento. Toglie esattamente ciò che diventa falso, lo dichiara, scrive i valori veri dove sono noti (la griglia del riferimento) e conserva il resto; un caso a scala ≠ 1 in T-M3G-WCS-01. Fuori da M3.g: un crop che sposta l'origine a monte (crop dell'import RAW, M3.a) ha lo stesso problema con `CRPIX`; registrato come rinvio nel piano (§12, «Rinvii»), ID da assegnare dal coordinatore.
 
+**DECISA: A, coordinatore, punto 76** (le opzioni B e C sono superate). Il testo è in ADR-03.b §b.20. Precisazioni del punto 76: (1) **sorgente del WCS**: il gruppo WCS dell'uscita viene dalla sorgente dichiarata dal punto 25, `header` (card del frame di riferimento) oppure `artifact` (artefatto `astro.wcs.v1` scritto con lo scrittore di G8), mentre le card di campionamento vengono sempre dall'header del frame di riferimento; (2) **elenco WCS completo**: `WCSAXES`, `WCSNAME`, `CTYPEi`, `CUNITi`, `CRVALi`, `CRPIXi`, `CDELTi`, `CROTAi`, `PCi_j`, `CDi_j`, `PVi_m`, `PSi_m`, `RADESYS`, `RADECSYS`, `EQUINOX`, `EPOCH`, `LONPOLE`, `LATPOLE`, `CRDERi`, `CSYERi` (con `CDELT` anche quando convive con `CD`) e le card SIP, in forma primaria e alternativa `A`…`Z`, più le sezioni IRAF `CCDSEC`, `DETSEC` e la somma `CCDSUM`; (3) **card strumentali fuori elenco** (per esempio `HIERARCH ESO DET WIN1 BINX`, `HIERARCH ESO DET CHIP1 PSZX`): non sono nell'elenco chiuso, passano invariate, e il limite è dichiarato in ADR-03.b §b.20 (nessun danno per il resampling P0 se tutti i frame vengono dallo stesso rivelatore con la stessa finestra); (4) **dato reale**: sul dato reale si verifica solo il gruppo WCS (con `CDELT` = fattore di binning e la sostituzione con il riferimento); i casi `XBINNING`, `XPIXSZ` e `SECPIX` restano sintetici in T-M3G-WCS-01, perché i light di PUB-REG-01 non portano `XBINNING`, `XPIXSZ`, `SECPIX` né `DATASEC`; (5) il crop dell'import RAW va come caso aggiuntivo di T-M3A-RAW-02 (crop dichiarato), rinvio del piano (§12).
+
 ---
 
 ## L9. Righe e pullback generici: casa e interfaccia
@@ -196,6 +212,8 @@ Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§8.6-§8.7 righe 990-10
 - A. Tipo «riga» e funzione delle righe del debayer in M3.d (primo operatore che mescola posizioni); composizione e pullback generico in M3.g (G7), riusati da M3.h e successivi.
 - B. Tutto in M3.g, comprese le righe del debayer (G7 tocca il codice di M3.d).
 - C. Un'unità della base comune prima di M3.d.
+
+**DECISA: A, coordinatore, punto 3** (le opzioni B e C sono superate).
 
 **Esito: A, deciso dal coordinatore** (decisione 3). Il tipo «riga» lo crea M3.d, primo produttore, con l'identità del campione d'ingresso (chiave del nodo, piano, x, y) e l'ordine canonico, insieme alla funzione delle righe del debayer (la bozza M3.d offre la funzione in D6, `M3d.md`, unità D6 e §3, «Offerte a M3.e e seguenti»); composizione e pullback generico in M3.g (G7); M3.h (resampling, pila e misure sulla pila H7c/H7d, decisioni 23 e 27) li consuma. Nel modo flusso le righe del resampling includono `|det J|`. G4 costruisce le righe del resampling su quel tipo.
 
@@ -221,6 +239,8 @@ Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§8.6-§8.7 righe 990-10
 
 **Blocca altre slice.** La forma della funzione di risoluzione degli artefatti a monte usata da H9s di M3.h, N11 di M3.n, SH5b di M3.m, Q10 di M3.q. Da decidere prima di H9s, N11, SH5b e Q10 (in G1).
 
+**DECISA: A, coordinatore, punto 76** (l'opzione B è superata). Precisazioni: (1) la varianza con portata assente di un FITS importato (punto 16) è uno stop `unsupported`, `variance.scope_unknown` (il codice di G6 e di M3.e), prima di ogni calcolo e con 0 calcoli, mai trattata come `independent`; il testo dell'opzione A (`var.marginal_input`) vale per il `marginal` senza riferimento; (2) con la riga `resample` di L15 la fase `prestacked` è bloccata, quindi il resampling non riceve mai una pila: il caso del punto 65 (b), covarianza da H7c, non si presenta in P0 ed è un limite dichiarato; (3) la funzione di risoluzione degli artefatti a monte è di G11 (punto 52 a), con T-M3G-RES-01; (4) un ingresso con coverage già presente (immagine già ricampionata) non è nella tabella di A: lacuna L16, decisa, sotto.
+
 ---
 
 ## L11. Residenza e modello di memoria del job
@@ -239,6 +259,8 @@ Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§8.6-§8.7 righe 990-10
 
 **Raccomandazione: A.** Il picco è prevedibile dal preflight per ogni trasformazione, il checkpoint resta possibile e la lettura dell'ingresso segue il confine esistente. B si valuta solo se i benchmark di M3.s mostrano un problema.
 
+**DECISA: A, coordinatore, punto 76** (le opzioni B e C sono superate). Il modello è scritto in ADR-06, «Estensione M3.g: piano del job del resampling»: ingresso residente intero con gli artefatti a monte e le tabelle; due residenze dell'uscita come per il debayer (`whole`, `blocks` con staging in scratch a blocchi di righe d'uscita); checkpoint sì, per blocchi d'uscita, col meccanismo di «Scratch e checkpoint del job» di R3.2 (richiede `blocks` e `scratch`); minimo fattibile = ingresso + tabelle + un blocco d'uscita per worker. Il punto 72 (c) vale: l'alone generale di ADR-06 non si applica, il resampling dichiara per ogni task l'insieme delle righe d'ingresso, che è sempre residente. Costanti non derivate (`Q_r`, `Q_c`, `T_tab`, `F_t`, `D`, `TPL`, `H_r`) come tetti con l'unità che le conferma e T-M3G-MEM-01 che le verifica; conti con `python3 -S tools/m3g_conti.py`. Il campo del piano di memoria nel registro dei tipi (punti 63 b e 67 b) è facoltativo: `warp.resample` lo riceve solo se un batch di M3.r lo contiene.
+
 ---
 
 ## L12. Percorso SIMD
@@ -255,6 +277,8 @@ Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§8.6-§8.7 righe 990-10
 - B. Percorsi scalare e AVX2 dalla prima unità, con bound separati e test per percorso.
 - C. Codice scalare comune ai due percorsi, come B5 e M3c-lacune L5 A: `auto` risolve come dice ADR-07, il percorso risolto (`cpu_scalar` o `cpu_avx2`) si scrive nel campo `backend` del nodo e nella provenance, il kernel è lo stesso; verifica con `ASTRO_TEST_SIMD=avx2` sulle stesse attese. Nessun emendamento di ADR-07.
 - D. `auto` risolto in `cpu_scalar` per un operatore senza percorso AVX2, scritto nella provenance (proposta della review). Cambia la regola di ADR-07 (`auto` con AVX2 presente → `cpu_avx2`): emendamento in G0a.
+
+**DECISA: C, coordinatore, punto 76** (le opzioni A, B e D sono superate). Codice scalare comune ai due percorsi, `simd` ∈ {`auto`, `scalar`, `avx2`} obbligatorio nella ricetta senza default, percorso risolto nel campo `backend` del nodo e nella provenance, verifica con `ASTRO_TEST_SIMD=avx2` sulle stesse attese (T-M3G-DET-01). ADR-07 resta intatto. Un kernel AVX2 vero entra con la sua unità se i benchmark di M3.s lo chiedono.
 
 **Raccomandazione: C.** A fermerebbe ogni ricetta `auto`; C non cambia metodo in silenzio, perché il kernel è lo stesso codice sui due percorsi e il percorso risolto è dichiarato, segue il precedente già in uso (B5) e si allinea a M3c-lacune L5; D richiederebbe un emendamento di ADR-07 senza guadagno. Un kernel AVX2 vero entra con la sua unità e il confronto fra percorsi se i benchmark di M3.s lo chiedono.
 
@@ -276,6 +300,8 @@ Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§8.6-§8.7 righe 990-10
 
 **Raccomandazione: A** (criterio (1) con il termine di modello, criterio (3) secondo la decisione 6). Usa il dato per ciò che può dire senza verità (coerenza fra flusso e incertezza dichiarata) e non lo presenta come verità; B non verifica nulla di scientifico.
 
+**DECISA: A, coordinatore, punto 76** (l'opzione B è superata), con due precisazioni. (1) T-M3G-REAL-01 dichiara `saturation_adu` = 65535 dal record di PUB-REG-01 (punto 64) nella ricetta della calibrazione `.b` e verifica «saturazione valutata» come primo controllo, come il punto 61 (a); «non satura» significa che nessun pixel dell'apertura ha il bit di saturazione. (2) Il criterio (3) si riduce secondo L8: sul dato reale si verifica solo il gruppo WCS (`CDELT` = fattore di binning) e la sostituzione con il riferimento; le card di campionamento `XBINNING`, `XPIXSZ`, `SECPIX` non sono nei light di PUB-REG-01 e restano sintetiche. Lettura con il supporto comune di S2c (punto 63 d).
+
 ---
 
 ## L14. Maschere nel perimetro
@@ -292,6 +318,8 @@ Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§8.6-§8.7 righe 990-10
 - B. M3.g ricampiona anche le `edit_mask` presenti nel progetto.
 
 **Raccomandazione: A.** `image` non porta `edit_mask`; il loro ricalcolo dopo un cambio di geometria è la policy di riordino di M3.j. Rinvio registrato in §12 del piano.
+
+**DECISA: A, coordinatore, punto 76** (l'opzione B è superata). La sezione «Maschere» di ADR-10 la scrive M3.j in J0 (punti 29 e 67 c).
 
 ---
 
@@ -315,6 +343,61 @@ Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§8.6-§8.7 righe 990-10
 
 **Blocca altre slice.** I6 e R1 di M3.h, quindi L9 di M3.h e a cascata la riga di I3 di M3.i. Da decidere prima di I6 e R1 di M3.h (in G0a).
 
+**DECISA: A, coordinatore, punto 76** (le opzioni B e C sono superate). La riga `resample` è scritta in ADR-03.b §b.14 (G0a, dopo la riga `demosaic` di M3.d, nella catena d → g → h del punto 65 a): fase `calibrated`, linearità `linear`, fase d'uscita `calibrated`; `raw` e `prestacked` → `op.phase_blocked`; `nonlinear` e `unknown` → `op.linearity_blocked`, la fase per prima. Q13 di M3.q, che usa G4 e G6 senza il preflight di G11, dichiara fase e linearità dei suoi ingressi (nota nelle offerte a M3.q). Test: T-M3G-STOP-01.
+
+## L16. Ingresso con coverage già presente (trovata in G0a)
+
+**Domanda.** Che cosa fa il resampling di un'immagine che porta già una coverage (un'immagine già ricampionata, o l'uscita di un altro operatore geometrico)?
+
+**Fatti.**
+- La tabella di L10 A non nomina l'ingresso con coverage; la riga `resample` di L15 A ammette fase `calibrated` e linearità `linear`, e l'uscita del resampling è `calibrated` e `linear`: un secondo resampling passerebbe il preflight.
+- ADR-03.b §b.5: la coverage è la frazione geometrica dell'impronta di un pixel d'uscita coperta da campioni validi dell'ingresso; C-01.b C7.2: la coverage nasce negli operatori geometrici.
+- La coverage dell'ingresso è una frazione per cella, non un insieme: la coverage esatta di un secondo ricampionamento richiederebbe di sapere quale parte di ogni cella d'ingresso è coperta, e la sola frazione non lo dice.
+- Il modello di memoria di ADR-06 «Estensione M3.g» assume `P` del solo `frame`; con una coverage in ingresso `P` la contiene (G10 estende `fits_plan.peak_bytes`), ma il resampling non la legge.
+
+**Opzioni.**
+- A. Stop `unsupported`, `resample.input_coverage`, prima di ogni calcolo e con 0 calcoli: un doppio ricampionamento non è P0; per allineare e ricampionare più volte si compongono le trasformazioni in un solo passo.
+- B. L'ingresso con coverage < 1 sulle celle si tratta come validità dei campioni (cella valida solo con coverage 1): semantica nuova, non definita da nessun testo, che scarta campioni validi.
+- C. Composizione della coverage per prodotto delle frazioni: non esatta in generale, contro la definizione geometrica di §8.6.2.
+
+**Raccomandazione: A.** È l'unica che non inventa una coverage composta né scarta dati; non richiede nulla all'ingresso `independent` o `marginal` di L10. Test: T-M3G-STOP-01 (un caso, 0 calcoli). 
+
+**DECISA: A, coordinatore, revisione di G0a** (le opzioni B e C sono superate). Stop `unsupported`, `resample.input_coverage`, 0 calcoli, sulla **presenza** del campo `coverage` e non sui suoi valori (anche con coverage tutta 1, come `calib.coverage_input` della calibrazione), dopo fase e linearità; vale anche per la funzione pura di G6 chiamata senza preflight (Q13 di M3.q). Regola scritta nella riga `resample` di ADR-03.b §b.14. Unità: G6 (funzione pura) e G11 (preflight). Test: T-M3G-STOP-01. Nota per C-06 (G1): campo 9 con il caso, campo 10 con il codice. Limite dichiarato di M3.g, senza ID di rinvio: il ricampionamento a più passi fuori dai mosaici è elencato fra le divergenze di `plans/M3g.md` §12 e M3.s lo porta al Gate M3; F-STK-08 copre solo i mosaici.
+
+---
+
+## Stop e costanti introdotti da G0a
+
+Ogni costante non derivata è un tetto dichiarato con l'unità che lo conferma e il test con ID che lo verifica; ogni stop nuovo ha un test con ID. `python3 -S tools/m3g_conti.py` controlla ogni valore nel suo posto.
+
+| Costante | Valore | Tetto di | Unità che la conferma | Test |
+|---|---|---|---|---|
+| `Q_r` | 192 | byte di una voce di riga (`sample_ref`, chiave sull'heap e peso f64; da confermare sul tipo vero) | G4, G7 | T-M3G-MEM-01 |
+| `Q_c` | 64 | byte di una cella dell'impronta (indice, area f64, validità) | G5 | T-M3G-MEM-01 |
+| `T_tab` | 1 048 576 | byte delle tabelle dei kernel e della tabella di Lanczos | G4 | T-M3G-MEM-01 |
+| `F_t` | 16 384 | byte di accumulatori e scalari di un task | G6 | T-M3G-MEM-01 |
+| `H_r` | 12 800 000 | byte dell'header del frame di riferimento (`2·max_hdus·max_header_cards·80`) | G11 | T-M3G-MEM-01 |
+| `D` | 1 048 576 | byte del buffer di lettura dello staging nel `finalize` | G11 | T-M3G-MEM-01 |
+| `TPL` | formula di ADR-06 «Estensione M3.g» | byte del modello di header di una riga con cinque data unit | G11 | T-M3G-MEM-01 |
+| `max_file_bytes` | 34 byte per campione | limite del lettore FITS con `COVERAGE` (8 720 MiB) | G10 | T-M3A-TYP-11 |
+
+| Stop | Categoria | Dove | Unità | Test |
+|---|---|---|---|---|
+| `resample.parity` | `invalid_input` | L5, punto 88 | G4, G11 | T-M3G-STOP-01 |
+| `resample.row_invalid_sample` | `invalid_input` | L3, punto 76 | G4 | T-M3G-STOP-01 |
+| `resample.param.footprint_cells` | `invalid_input` | ADR-06 «Estensione M3.g», Ingresso | G11 | T-M3G-MEM-01 |
+| `resample.footprint_over_cap` | `limit_exceeded` | ADR-06 «Estensione M3.g», Stop | G11 | T-M3G-MEM-01 |
+| `resample.checkpoint_scratch` | `invalid_input` | ADR-06 «Estensione M3.g», Stop | G11 | T-M3G-MEM-01 |
+| `fits.conserved_quantity` | `unsupported` | ADR-03.b §b.9, §b.20 | G8 | T-M3G-META-01 |
+| `fits.wcs_status` | `unsupported` | ADR-03.b §b.9, §b.20 | G8 | T-M3G-WCS-01 |
+| `fits.wcs_status_reason` | `invalid_input` | ADR-03.b §b.9, §b.20 | G8 | T-M3G-WCS-01 |
+| `image.coverage` (dimensione del buffer) | `invalid_input` | ADR-03.b §b.5, §b.9 | G10 | T-M3A-TYP-07 |
+| `variance.scope_unknown` (stop del resampling) | `unsupported` | L10 | G6 | T-M3G-STOP-01 |
+| `resample.cfa_input` | `unsupported` | L10 | G6, G11 | T-M3G-STOP-01 |
+| `resample.input_coverage` | `unsupported` | L16, ADR-03.b §b.14 | G6, G11 | T-M3G-STOP-01 |
+
+---
+
 ## Review del piano
 
 - Giro 1: FAIL (12 MED). Artefatto: `.omc/artifacts/ask/review-M3g-plan-round1-claude-20261111-1546.md`.
@@ -329,13 +412,13 @@ Punti applicati (modifiche):
 - Punti 10, 18, 34: «partire prima» non è «fondere prima»; i test rossi restano nel ramo dell'unità fino al codice. Piano §2 e tabella delle fasi di §5.
 - Punti 13 e 24: PUB-REG-01 letto dai FITS decompressi di `fits/` con SHA-256 verificato, nessuna decompressione. Piano G13, §7 «Dato reale», §9 punto 6, §11; L13 qui.
 - Punti 14 e 26: unità E4j nominata; `astro.registration.v1` letto col lettore F6 di M3.f, nessun lettore proprio. Piano §2, §5 (dipendenze), G11, §8 L5, «Interfacce» (da M3.e, da M3.f); L5 qui.
-- Punto 16: varianza con portata assente di un FITS importato mai trattata come `independent`; opzione A di L10 estesa (`var.marginal_input`, 0 calcoli), caso in T-M3G-STOP-01. Piano G6, §7, §8 L10; L10 qui. Resta da decidere con L10 in G1.
+- Punto 16: varianza con portata assente di un FITS importato mai trattata come `independent`; opzione A di L10 estesa (stop `variance.scope_unknown`, 0 calcoli; `var.marginal_input` resta per il `marginal` senza riferimento), caso in T-M3G-STOP-01. Piano G6, §7, §8 L10; L10 qui, decisa al punto 76.
 - Punto 29: maschere rinviate alla sezione «Maschere» di ADR-10 scritta da M3.j (J0); alpha ad ADR-03.b. Piano G0b, offerte a M3.j.
 - Punti 36 e 45: ordine degli emendamenti e del codice sui file condivisi secondo la catena dei gate (M3.c, M3.d prima; M3.h, M3.k, M3.j dopo; ADR-10 nasce in G0b). Piano §5.
 - Punti 6, 25 e 46: artefatto `astro.wcs.v1` (card della rappresentazione FITS con `CRPIX` in base 1, keyword di stato, geometria, identità dell'immagine), letto col `json` di E4j, `input_formats()` invariato; contratto in G0b, scrittore unico in G8 chiamato da M3.p; G11 verifica identità e geometria dell'artefatto. Piano G0b, G8, G11, §7 (WCS-01, WCS-04, STOP-01), §8 L6, «Interfacce»; L6 qui.
 - Riferimento al file delle decisioni aggiornato (`docs/decisions/M3-interfacce.md`) in testa al piano e a questo file.
 
-Punti verificati, già applicati, senza modifiche: 1, 2 e 30 (T-M3A-TYP-11 solo in M3.g, G10), 3, 4, 5, 7, 23, 27. Non pertinenti a M3.g: 8, 11, 12 (nessun catalogo), 15, 17, 19, 20, 21, 22, 28 (gli oracle di G3b sono già scritti nei test), 31, 33, 35, 37-41, 43, 44. Punto 42: non applicato; M3.g usa `sin` (Lanczos) e le trigonometriche della TAN (`sin`, `cos`, `atan2`, `asin`), non fra le quattro adottate e con K2 dopo il Gate M3.g; chiuso dal punto 52 (b): libm con le tolleranze dei contratti, nessuna dipendenza da K2.
+Punti verificati, già applicati, senza modifiche: 1, 2 e 30 (T-M3A-TYP-11 solo in M3.g, G10), 3, 4, 5, 7, 23, 27. Non pertinenti a M3.g: 8, 11, 12 (nessun catalogo), 15, 17, 19, 20, 21, 22, 28 (gli oracle di G3b sono già scritti nei test), 31, 33, 35, 37-41, 43, 44. Punto 42: non applicato; superata da L1 per Lanczos (tabella fissa, il prodotto non chiama `sin`); M3.g usa le trigonometriche della TAN (`sin`, `cos`, `atan2`, `asin`), non fra le quattro adottate e con K2 dopo il Gate M3.g; chiuso dal punto 52 (b): libm con le tolleranze dei contratti, nessuna dipendenza da K2.
 
 Richieste di altre slice accolte:
 - M3.q (R3 del suo rapporto): formato d'ingresso dell'artefatto WCS. Chiusa dal punto 46; offerte a M3.q aggiornate (lettore di G8 per QS1, conversioni, fornitore, funzioni per Q13).
@@ -362,6 +445,10 @@ Review incrociata dei piani di M3 (punti 61, 63, 65):
 - Punto 63 (d): T-M3G-REAL-01 legge `data/public` con il supporto comune di S2c di M3.s. Piano G13.
 - Punto 63 (a): nessuna modifica; nessuna unità di codice di M3.g si fonde prima del ff del Gate M3.f, prerequisito di registro.
 - Rinvio inesistente a M3.p P8 tolto da L7 e da G0b; ogni lacuna che blocca altre slice dice quali unità e «da decidere prima di».
+
+Decisioni del punto 76 e del punto 88 (registrate in G0a):
+- Punto 76: L1 = A, L2 = A, L3 = A, L4 = A, L6 = A + D + E, L8 = A, L10 = A, L11 = A, L12 = C, L13 = A, L14 = A, L15 = A, con le precisazioni riportate nelle righe «DECISA»; `plans/M3a.md` riga 232 annotata come superata; piano M3.g (tabella dei rinvii di §12, offerte a M3.s) allineato alla keyword propria `ASTRCONS`, con l'unità in `BUNIT`.
+- Punto 88: regola di parità della registrazione (`T∘F`, `F = diag(1, −1)`, campo mancante → stop `resample.parity`) in L5, nelle unità G4 e G11 del piano e in T-M3G-SIG-02, T-M3G-STOP-01, T-M3G-E2E-01.
 
 Passaggio finale (decisioni arrivate dopo la riconciliazione):
 - Punti 8 e 26, nota del piano M3.f riconciliato (§3, «Offerte a M3.g»): «residui» tolti dal riepilogo dell'artefatto `astro.registration.v1`; residui, match e supporto del fit stanno nel report di M3.f e G11 non li legge. Piano «Interfacce», Da M3.f; L5 qui (esito).

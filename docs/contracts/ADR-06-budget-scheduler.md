@@ -679,7 +679,7 @@ Campo nuovo di `planner_input` che seleziona il modello delle stelle: `stars_can
 
 Stop `invalid_input`, `resources.planner_input` (il job non usa i campi seguenti, e un campo ignorato sarebbe una scelta nascosta):
 
-- `frame_count` > 0, `bpm_sources` > 0 o `debayer_radius` > 0: i campi selettori (quattro, cinque con `registration_k` di M3.f) si escludono a vicenda, e lo stop è lo stesso da qualunque lo si guardi;
+- `frame_count` > 0, `bpm_sources` > 0 o `debayer_radius` > 0: i campi selettori (quattro, cinque con `registration_k` di M3.f, sei con `resample_out_width` di M3.g) si escludono a vicenda, e lo stop è lo stesso da qualunque lo si guardi;
 - `checkpoint` dichiarato (il job non ha checkpoint né resume);
 - un campo della residenza a blocchi diverso dal valore iniziale (`block_raw_bytes_per_row`, `block_band_bytes_per_row`, `block_regions` non nulli, `normalization_channels` ≠ 1);
 - `master_row_channels` ≠ 0 o `master_raw_frames` vero; `debayer_variance` o `debayer_invalid_hdu` ≠ 0;
@@ -787,7 +787,7 @@ Campo nuovo di `planner_input` che seleziona il modello della registrazione: `re
 
 Stop `invalid_input`, `resources.planner_input` (il job non usa i campi seguenti, e un campo ignorato sarebbe una scelta nascosta):
 
-- `frame_count` > 0, `bpm_sources` > 0, `debayer_radius` > 0 o `stars_candidates` > 0: i selettori (cinque, con `registration_k`) si escludono a vicenda e lo stop è lo stesso da qualunque lo si guardi;
+- `frame_count` > 0, `bpm_sources` > 0, `debayer_radius` > 0 o `stars_candidates` > 0: i selettori (cinque, con `registration_k`; sei con `resample_out_width` di M3.g) si escludono a vicenda e lo stop è lo stesso da qualunque lo si guardi;
 - `checkpoint` dichiarato (il job non ha checkpoint né resume);
 - un campo della residenza a blocchi diverso dal valore iniziale (`block_raw_bytes_per_row`, `block_band_bytes_per_row`, `block_regions` non nulli, `normalization_channels` ≠ 1);
 - `master_row_channels` ≠ 0 o `master_raw_frames` vero; `debayer_variance` o `debayer_invalid_hdu` ≠ 0; `header_bound_bytes` ≠ 0;
@@ -867,3 +867,127 @@ Calcolata con `python3 -S tools/m3f_conti.py` (aritmetica intera; lo script cont
 | ID | Clausola |
 |---|---|
 | T-M3F-MEM-01 | Pianificatore sui casi fa-fr; `registration_k` = 0 lascia invariati i casi a-f (R3.1), g-o (R3.2), p-z (R2.r), ba-bi (C-01.b-bpm, M3.c), da-dk (M3.d) ed ea-es (M3.e); i selettori a coppie: stop `resources.planner_input` da ciascun lato; job reale con budget = `S_min` − 1 → stop prima di ogni prenotazione e prima della lettura delle liste (picco del pool 0, nessun artefatto), = `S_min` → termina con uscita bit-identica a quella con budget ampio e con `worker_count` configurato 1, 2 e 4 (piano identico); verifica per buffer con la fixture che satura `N` e `M` (criterio e unità nominate sopra); picco misurato ≤ piano sui casi `fa` e `fc` come controllo sul totale; piano nella provenance |
+
+## Estensione M3.g: piano del job del resampling
+
+Perimetro dichiarato prima del codice (decisione L11 di `docs/decisions/M3g-lacune.md`, opzione A, punto 76; unità G0a di M3.g). Copre F-RES-03 per il job `warp.resample` (F-REG-03, C-06; unità G11): ingresso residente intero, uscita a blocchi di righe con staging in scratch, checkpoint per blocchi d'uscita, minimo fattibile e stop prima di ogni prenotazione. Non copre: lettura a blocchi dell'ingresso (il resampling dichiara per ogni task l'insieme delle righe d'ingresso e con rotazioni forti è tutta l'immagine: la regola generale dell'alone di M3.d non si applica, punto 72 c); il kernel AVX2 dedicato (L12: codice scalare comune ai due percorsi, `simd` obbligatorio e `backend` nel nodo); pressione PSI oltre quella già gestita dallo scheduler. G10 e G11 confermano o emendano questo testo prima del codice se C-06 cambia un parametro del modello. Il campo del piano di memoria nel registro dei tipi (punti 63 b e 67 b) è facoltativo: `warp.resample` lo riceve solo se un batch di M3.r lo contiene.
+
+### Ingresso
+
+Cinque ruoli, aperti con la dichiarazione del loro formato (BASE §2.5):
+
+- `frame`: un file FITS calibrato (mono, CFA vietato, `rgb` o `multi_plane`) con i data unit `INVALID` e `VARIANCE` se presenti e `CHANCOV` per ogni `rgb` con varianza, anche `independent` (a zeri, OB-21); un `multi_plane`, qualunque numero di piani abbia, non ha il blocco fra canali. `decode_fits` lo costruisce residente per intero e il picco di lettura è `fits_plan.peak_bytes` = `P` (ADR-03.a, «Limiti», punto 3), che l'unità G10 estende con `COVERAGE` se l'HDU esiste (ADR-03.b §b.8); l'immagine decodificata resta viva per tutto il job e sta in `P`.
+- `reference`: il frame di riferimento, di cui si legge solo l'header (`peek_header`, formato dichiarato come per `frame`): da lì vengono le card di campionamento dell'uscita e, con `wcs_reference_source = header`, il gruppo WCS (ADR-03.b §b.20). Nessun campione. L'header letto occupa al più `H_r` (sotto) e il suo piano si chiude prima della prenotazione.
+- `registration`: l'artefatto `astro.registration.v1` di M3.f, un file `json`; la sola grandezza nota prima della lettura è la dimensione da `fstat`, `R_r`.
+- `wcs`: l'artefatto `astro.wcs.v1`, un file `json`, solo se la ricetta dichiara `wcs_reference_source = artifact`; dimensione `R_w` (0 con `header`).
+- `upstream`: gli artefatti a monte che le righe composte richiedono per un ingresso `marginal` con riferimento (piano di varianza della CFA calibrata e quanto altro la funzione di risoluzione di G11 elenca); dimensione complessiva dei loro picchi di lettura `U` (0 per un ingresso `independent`).
+
+Uscita: un FITS con al più cinque data unit (primario, `INVALID`, `COVERAGE`, e se c'è varianza `VARIANCE` e, per un `rgb`, `CHANCOV`), più il report JSON `astro.resample_report.v1` e il report testuale. Griglia d'uscita = griglia del frame di riferimento (punto 6), dichiarata dalla ricetta come `W_o × H_o`; il preflight verifica dopo la lettura che sia quella dell'artefatto della registrazione.
+
+Campo nuovo di `planner_input` che seleziona il modello del resampling: `resample_out_width` (nome indicativo) = `W_o` ≥ 1; 0 lascia invariati i modelli esistenti. Con `resample_out_width` > 0 il pianificatore usa il modello qui sotto, con questi ingressi, tutti nomi indicativi: `resample_out_height` = `H_o` ≥ 1; `resample_planes` = `n_p` ∈ [1, 16] (`max_planes`: `mono`, `rgb` o `multi_plane`); `resample_variance` = `V` ∈ {0, 1} (l'ingresso porta il piano di varianza); `resample_channel_block` = `K` ∈ {0, 1} (1 per ogni `rgb` con varianza, anche `independent`, cioè `n_p` = 3 e `V` = 1: blocco fra canali `CHANCOV`, OB-21; 0 per `mono` e `multi_plane`); `resample_taps` = `q` ∈ {1, 4, 16, 36}, tap massimi dell'interpolatore (nearest, bilineare, bicubica, Lanczos-3); `resample_upstream_radius` = `r_u` ≥ 0, raggio in pixel del supporto delle righe a monte (il raggio `r` del debayer di C-03; 0 se non c'è composizione); `resample_upstream_bytes` = `U`; `resample_footprint_cells` = `n_f` ≥ 1, tetto delle celle d'ingresso intersecate dall'impronta di un pixel d'uscita, parametro di ricetta obbligatorio senza default (assente: stop `resample.param.footprint_cells`); `resample_registration_bytes` = `R_r` ≥ 1 e `resample_wcs_bytes` = `R_w` ≥ 0; `input_peak_bytes` = `P`; `out_sample_bytes` = `E` (4 o 8), tipo decodificato, uguale a quello dell'uscita. `K` non è dedotto da `n_p`: un `multi_plane` a tre piani `independent` ha `K` = 0.
+
+Stop `invalid_input`, `resources.planner_input` (il job non usa i campi seguenti, e un campo ignorato sarebbe una scelta nascosta). La regola dei selettori a coppie vale per ogni modello di questo file, anche per quelli scritti prima dei selettori più recenti: due selettori diversi da 0 fermano il pianificatore, da qualunque lato lo si guardi.
+
+- `frame_count` > 0, `bpm_sources` > 0, `debayer_radius` > 0, `stars_candidates` > 0 o `registration_k` > 0: i selettori (sei, con `resample_out_width`) si escludono a vicenda e lo stop è lo stesso da qualunque lo si guardi;
+- un campo della residenza a blocchi della calibrazione diverso dal valore iniziale (`block_raw_bytes_per_row`, `block_band_bytes_per_row`, `block_regions` non nulli, `normalization_channels` ≠ 1); `master_row_channels` ≠ 0 o `master_raw_frames` vero; `debayer_variance` o `debayer_invalid_hdu` ≠ 0; `header_bound_bytes` ≠ 0 (l'header d'uscita è il termine `H_g`);
+- `resample_planes` fuori da [1, 16]; `resample_channel_block` fuori da {0, 1}, oppure 1 con `resample_planes` ≠ 3 o con `resample_variance` = 0; `resample_variance` fuori da {0, 1}; `resample_taps` fuori da {1, 4, 16, 36}; `resample_out_height`, `resample_footprint_cells` o `resample_registration_bytes` uguali a 0; `resample_upstream_radius` > 0 con `resample_upstream_bytes` = 0 o viceversa; `out_sample_bytes` diverso da 4 e 8;
+- un campo `resample_*` diverso da 0 con `resample_out_width` = 0.
+
+Il `checkpoint` dichiarato è ammesso (a differenza del debayer), con le regole di «Scratch e checkpoint del job» di R3.2 sui blocchi di righe d'uscita; richiede la residenza `blocks` e `scratch`.
+
+### Modello
+
+Simboli: `W_o`, `H_o`, `S_o = W_o·H_o`; `n_p`, `V`, `K`, `q`, `r_u`, `U`, `n_f`, `R_r`, `R_w`, `P`, `E` come sopra; `C`, `B`, `M` come in R3.1; `t` = `tile_rows` (automatico come in R3.1), `T = ceil(H_o / t)`; `D = 2^20` (buffer di lettura dello staging nel `finalize`); `H_r = 2·max_hdus·max_header_cards·80 = 12 800 000`, tetto dell'header del frame di riferimento (i byte letti, al più `max_hdus·max_header_cards·80`, più le card analizzate); `H_g = 5·(max_header_cards·80 + 2·2880) = 4 028 800`, limite dell'header di uscita con cinque HDU. Costanti del modello, limiti e non misure: `Q_r = 192` (voce di una riga del tipo «riga» di M3.d: `sample_ref`, chiave del nodo sull'heap e peso f64; tetto da confermare in G4 e G7 sul tipo vero), `Q_c = 64` (cella dell'impronta: indice, area f64, validità), `T_tab = 2^20` (tabelle dei kernel e tabella di Lanczos), `F_t = 2^14` (accumulatori e scalari di un task). Ogni costante è un tetto dichiarato, mai una misura, e ha un'unità che la conferma leggendo il proprio codice prima di scriverlo e un test che la verifica: `Q_r` G4 e G7 (tipo «riga» di M3.d), `Q_c` G5, `T_tab` G4, `F_t` G6, `TPL`, `D` e `H_r` G11 (legge `encode_fits` e il `finalize`), tutte verificate da T-M3G-MEM-01. Criterio per buffer: ogni buffer contabilizzato ha nel codice un controllo della propria dimensione contro il termine del piano (invariante con `ASTRO_ASSERT`, o stop tipizzato dove il contratto lo chiede, come `resample.footprint_over_cap` per le celle dell'impronta); T-M3G-MEM-01 usa una fixture che satura `n_f` e le righe composte (`q·(2·r_u + 1)²` voci per piano), così il termine `per_task` raggiunge il massimo dichiarato, e con un header del frame di riferimento al massimo dei limiti (`H_r`); il picco misurato ≤ piano sul caso `ga` è solo un controllo sul totale; un valore che non basta si emenda qui, non si aggira.
+
+```
+per_sample = n_p·(2E + 2 + E·V) + 3·E·K                campioni, INVALID, COVERAGE (E per piano), VARIANCE e CHANCOV, per pixel d'uscita
+A_out      = S_o·per_sample                           uscita (piani, maschera, coverage, varianza, blocco fra canali)
+enc        = A_out + H_g                              codifica FITS (maggiorazione di R3.1)
+R_in       = 160·(R_r + R_w)                          due file json (R) + albero json (104 byte per nodo più 32 per la chiave, al più R nodi,
+                                                      con la crescita dei vettori di `parse_json`, fino a 3× in riallocazione) + forma canonica (3·R)
+q_eff      = q·(2·r_u + 1)²                           voci massime di una riga composta per piano
+per_task_w = n_p·q_eff·Q_r + n_f·Q_c + F_t            righe composte dei piani, celle dell'impronta, scalari: una sola riga d'uscita per volta
+
+Residenza whole (ingresso e uscita residenti):
+shared_w   = P + U + R_in + H_r + T_tab + A_out + enc + M
+W_min      = shared_w + per_task_w                    (minimum_feasible_bytes con residenza whole, un worker)
+workers    = esplicito, oppure min(C, T, floor((B − shared_w) / per_task_w))
+peak       = shared_w + workers·per_task_w
+working_set = shared_w + min(C, T)·per_task_w
+
+Residenza blocks (ingresso residente, uscita nello staging):
+out_band   = t·W_o·per_sample                         banda d'uscita di un task
+per_task_b = out_band + per_task_w
+TPL        = 2^20 + 2880 + 2·(H_g + 5·2880·ceil(8·n_p·W_o / 2880)) + 34·n_p·W_o      modello di header di una riga con cinque data unit
+G_o        = 3 + V + K                                data unit d'uscita
+shared_b   = P + U + R_in + H_r + T_tab + TPL + 32·T·G_o + M + D
+B_min      = shared_b + per_task_b                    (minimum_feasible_bytes con residenza blocks)
+Z          = A_out                                    staging dell'uscita (byte FITS di tutti i piani)
+workers    = esplicito, oppure min(C, T, floor((B − shared_b) / per_task_b))
+peak       = shared_b + workers·per_task_b
+```
+
+Conteggio dei buffer: `P` contiene file e immagine decodificata (campioni, maschera, varianza, `CHANCOV`), tenuta viva per tutto il job; `U` gli artefatti a monte; `R_in` le due liste `json` e i loro alberi; `H_r` l'header del frame di riferimento; `T_tab` le tabelle dei kernel, costruite una volta; in `whole` `A_out` è l'uscita e `enc` la sua codifica; in `blocks` l'uscita non è residente: ogni task scrive i byte FITS delle proprie righe nello staging (`Z` byte in scratch) e `32·T·G_o` sono i digest dei blocchi d'uscita per data unit, riverificati al resume. `TPL` maggiora la codifica del modello di header di una riga con cinque data unit, per estensione di quella del debayer (quattro): è un limite, non una misura, e G11 lo conferma leggendo `encode_fits` prima del codice. Il pool impone solo i `pool_buffer`; `TPL`, i digest e il report sono allocazioni contabilizzate nella prenotazione ma non imposte, come in R3.2. L'impronta e le righe composte di un task sono buffer di dimensione massima nota (`n_f`, `q_eff`), mai ridimensionati.
+
+Scelta della residenza (nel preflight, entra nella ricetta del job): `whole` se `B ≥ W_min` e nessun checkpoint dichiarato, altrimenti `blocks`. `job_plan.spill` è presente se e solo se la residenza è `blocks`, quindi entra nel `recipe_digest`; la scelta non cambia durante l'esecuzione. Il piano riporta `frame_residency` e `master_residency` con lo stesso valore (il resampling non ha master). L'uscita è bit-identica fra `whole` e `blocks`, per ogni `tile_rows` e numero di worker (argomento di «Equivalenza» in R3.2: ogni operazione aritmetica è lo stesso codice nello stesso ordine, le sole parti diverse sono la scrittura dei byte e la codifica del FITS).
+
+### Stop
+
+Tutti prima di ogni prenotazione e di ogni lettura dei campioni, delle liste e degli artefatti, oltre a quelli di «Ingresso»:
+
+- `B < W_min` con `blocks` che richiede `scratch` non dichiarato: `budget`, `sched.job_exceeds_budget`, con `minimum_feasible_bytes` = `W_min` e `residenza_blocchi` = «scratch non dichiarato» nel contesto.
+- `checkpoint` dichiarato senza `scratch`: `invalid_input`, `resample.checkpoint_scratch`, che precede `B < W_min` come in R3.2.
+- `Z` oltre `scratch.quota_bytes`: `budget`, `spill.quota_exceeded`.
+- `B < B_min` (anche in automatico): `budget`, `sched.job_exceeds_budget`, con `minimum_feasible_bytes` = `B_min`, `budget_bytes` e `residenza` = `blocks`.
+- Worker esplicito con `peak > B`: lo stesso stop.
+
+Dopo la prenotazione, prima di ogni calcolo e senza artefatti: l'impronta di un pixel d'uscita che interseca più di `n_f` celle d'ingresso, dedotta dal Jacobiano della trasformazione letta dall'artefatto della registrazione, è `limit_exceeded`, `resample.footprint_over_cap` (mai un troncamento dell'impronta, che falserebbe la coverage).
+
+Ogni grandezza si calcola con prodotti e somme controllati; oltre 2^64 − 1 lo stop è lo stesso con `non rappresentabile` al posto del valore. Il budget si controlla due volte come in ADR-03.a (dopo il piano dagli header e sul buffer effettivamente letto). Ordine nel preflight: prima i controlli di dominio di C-06 che si leggono dai parametri e dagli header (riga `resample` di ADR-03.b §b.14, interpolatore, politica, conservazione, `simd`, `wcs_reference_source`, `n_f`); poi la lettura dell'header del frame di riferimento (solo header, entro `H_r`, prima di ogni lettura di campioni); poi questo piano, con `R_r` e `R_w` da `fstat` e `P` e `U` dai piani degli header; poi la prenotazione; poi la lettura verificata dei file e i controlli sul loro contenuto (parità, direzione, convenzione, griglia, identità, impronta); nessuna lettura precede il piano.
+
+### Tabella di riferimento
+
+Calcolata con `python3 -S tools/m3g_conti.py` (aritmetica intera; lo script controlla che ogni termine e ogni cella della tabella scritti qui coincidano con il calcolato) e controllata a mano per `shared_w` e `shared_b`; ingressi del pianificatore dati come numeri. Caso base (`rgb` da debayer con varianza e riferimento, bicubica): `W_o` = `H_o` = 1000, `S_o` = 10^6, `n_p` = 3, `V` = 1, `K` = 1, `q` = 16, `r_u` = 2 (valore di prova, non il raggio del metodo), `U` = 8 000 000, `n_f` = 16, `R_r` = `R_w` = 65 536, `P` = 84 000 000, `E` = 4, `C` = 4, `M` = 1 048 576, `D` = 1 048 576; `scratch` con quota 80 000 000 salvo dove indicato.
+
+- Whole, caso base: `per_sample` = 3·(8 + 2 + 4) + 12 = 54; `A_out` = 54 000 000; `enc` = 58 028 800; `R_in` = 20 971 520; `q_eff` = 400; `per_task_w` = 247 808; `shared_w` = 239 897 472; `W_min` = 240 145 280.
+- Blocks, caso base: `t` = min(64, max(1, ceil(1000 / 16))) = 63, `T` = 16; `out_band` = 3 402 000; `per_task_b` = 3 649 808; `TPL` = 9 470 256; `G_o` = 5; `shared_b` = 138 390 064; `B_min` = 142 039 872; `Z` = 54 000 000.
+- Mono `independent` (Lanczos-3), `W_o` = `H_o` = 1000, `n_p` = 1, `V` = 1, `K` = 0, `q` = 36, `r_u` = 0, `U` = 0, `n_f` = 16, `R_r` = 65 536, `R_w` = 0, `P` = 20 000 000: `per_sample` = 14; `A_out` = 14 000 000; `enc` = 18 028 800; `R_in` = 10 485 760; `per_task_w` = 24 320; `shared_w` = 77 411 712; `W_min` = 77 436 032; `out_band` = 882 000; `per_task_b` = 906 320; `TPL` = 9 229 456; `G_o` = 4; `shared_b` = 55 662 992; `B_min` = 56 569 312; `Z` = 14 000 000.
+- Multi_plane `independent` (bilineare), `W_o` = `H_o` = 1000, `n_p` = 3, `V` = 1, `K` = 0, `q` = 4, `r_u` = 0, `U` = 0, `n_f` = 16, `R_r` = 65 536, `R_w` = 0, `P` = 60 000 000: `per_sample` = 42; `A_out` = 42 000 000; `per_task_w` = 19 712; `shared_w` = 173 411 712; `W_min` = 173 431 424; `G_o` = 4; `shared_b` = 95 903 792; `B_min` = 98 569 504.
+- Header del frame di riferimento: `H_r` = 12 800 000 in tutti i casi, già compreso in `shared_w` e `shared_b`.
+
+| Caso | B | Variante | Atteso |
+|---|---|---|---|
+| ga | 240 145 280 | — | `whole`, workers 1, `peak` 240 145 280 |
+| gb | 240 145 279 | — | `blocks`, `t` 63, `T` 16, workers 4, `peak` 152 989 296 |
+| gc | 142 039 872 | — | `blocks`, workers 1, `peak` 142 039 872 |
+| gd | 142 039 871 | — | stop, `minimum_feasible_bytes` 142 039 872 |
+| ge | 240 145 279 | senza `scratch` | stop, `minimum_feasible_bytes` 240 145 280, «scratch non dichiarato» |
+| gf | 142 039 872 | quota 53 999 999 | stop `spill.quota_exceeded` |
+| gg | 240 145 280 | `checkpoint` dichiarato | `blocks`, workers 4, `peak` 152 989 296 |
+| gh | 240 145 280 | `checkpoint` senza `scratch` | stop `invalid_input`, `resample.checkpoint_scratch` |
+| gi | 142 039 872 | workers 2 espliciti | stop, `peak` 145 689 680 |
+| gj | 536 870 912 | — | `whole`, workers 4, `peak` 240 888 704 |
+| gk | 77 436 032 | mono | `whole`, workers 1, `peak` 77 436 032 |
+| gl | 77 436 031 | mono | `blocks`, workers 4, `peak` 59 288 272 |
+| gm | 56 569 312 | mono | `blocks`, workers 1, `peak` 56 569 312 |
+| gn | 56 569 311 | mono | stop, `minimum_feasible_bytes` 56 569 312 |
+| go | 536 870 912 | `registration_k` = 3 | stop `invalid_input`, `resources.planner_input` |
+| gp | 536 870 912 | `frame_count` 1 | stop `invalid_input`, `resources.planner_input` |
+| gq | 536 870 912 | `resample_planes` = 17 | stop `invalid_input`, `resources.planner_input` |
+| gr | 536 870 912 | `resample_taps` = 9 | stop `invalid_input`, `resources.planner_input` |
+| gs | 536 870 912 | `resample_footprint_cells` = 0 | stop `invalid_input`, `resources.planner_input` |
+| gt | 536 870 912 | `resample_upstream_radius` = 2, `resample_upstream_bytes` = 0 | stop `invalid_input`, `resources.planner_input` |
+| gu | 536 870 912 | `resample_registration_bytes` = 0 | stop `invalid_input`, `resources.planner_input` |
+| gv | 536 870 912 | `out_sample_bytes` = 16 | stop `invalid_input`, `resources.planner_input` |
+| gw | 536 870 912 | `resample_variance` = 2 | stop `invalid_input`, `resources.planner_input` |
+| gx | 536 870 912 | `resample_out_width` = 0 e `resample_taps` = 16 | stop `invalid_input`, `resources.planner_input` |
+| gy | 173 431 424 | `multi_plane`, 3 piani, `resample_channel_block` = 0 | `whole`, workers 1, `peak` 173 431 424 |
+| gz | 240 145 279 | `checkpoint` senza `scratch` | stop `invalid_input`, `resample.checkpoint_scratch` |
+| gba | 536 870 912 | `resample_channel_block` = 1 e `resample_planes` = 1 | stop `invalid_input`, `resources.planner_input` |
+| gbb | 536 870 912 | `resample_channel_block` = 1 e `resample_variance` = 0 | stop `invalid_input`, `resources.planner_input` |
+
+#### Test M3.g
+
+| ID | Clausola |
+|---|---|
+| T-M3G-MEM-01 | Pianificatore sui casi ga-gbb; `resample_out_width` = 0 lascia invariati i casi a-f (R3.1), g-o (R3.2), p-z (R2.r), ba-bi (C-01.b-bpm, M3.c), da-dk (M3.d), ea-es (M3.e) e fa-fr (M3.f); i selettori a coppie: stop `resources.planner_input` da ciascun lato; job reale con budget = `W_min` (termina, `whole`) e `W_min` − 1 (passa a `blocks`, termina); a blocchi con budget `B_min` − 1 → stop prima di ogni prenotazione e prima della lettura dei file (picco del pool 0, nessun artefatto), `B_min` → termina con uscita bit-identica a quella con budget ampio, per 1, 2 e 4 worker e per ogni `tile_rows`; senza `scratch` e con quota `Z` − 1: stop; checkpoint senza `scratch`: `resample.checkpoint_scratch`, anche con `B < W_min` (precedenza come R3.2); processo ucciso dopo un checkpoint e resume identico: artefatti uguali all'esecuzione continua; `multi_plane` a tre piani senza blocco fra canali (caso `gy`: nessun `CHANCOV`, nessun data unit in più) e `rgb` con varianza `independent` con blocco a zeri (caso base); header del frame di riferimento al massimo dei limiti (termine `H_r`) letto prima di ogni lettura di campioni; ricetta senza `footprint_cells`: `resample.param.footprint_cells`, nessuna prenotazione; trasformazione la cui impronta supera `n_f`: `limit_exceeded`, `resample.footprint_over_cap`, 0 calcoli, nessun artefatto; verifica per buffer con la fixture che satura `n_f` e le righe composte (criterio e unità nominate sopra); picco misurato ≤ piano sul caso `ga` come controllo sul totale; piano nella provenance |

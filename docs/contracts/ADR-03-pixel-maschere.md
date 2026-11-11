@@ -377,11 +377,11 @@ Alpha non è un campo di `image` in ADR-03.b. Se un formato di export lo richied
 ### b.8 Modifiche ad ADR-03.a
 
 - `metadata_origin` ha il valore `decoder` (§b.1); `frame_metadata` ha `capture_time_libraw`.
-- `image` ha `decoder_state`, `demosaic`, `variance_scope`, `coverage`; `equivalent_content` li confronta tutti, salvo l'origine di `decoder_state.source` (T-M3A-TYP-12).
+- `image` ha `decoder_state`, `demosaic`, `variance_scope`, `coverage`; `equivalent_content` li confronta tutti, salvo l'origine di `decoder_state.source` (T-M3A-TYP-12). Campi aggiunti da M3.g (§b.20): `conserved_quantity` e `wcs_status`, confrontati da `equivalent_content` (presenza e valore; per `wcs_status = invalid` il motivo fa parte del valore; prova in T-M3G-META-01).
 - Bit 9 definito; riservati 10–15.
-- Keyword interpretate in più: `ASTRTSTP`, `ASTRDPAT`, `ASTRDXOF`, `ASTRDYOF`, `ASTRDMTH`, `ASTRDVER`, `ASTRDKEP`, `ASTRDVAR`, `ASTRVSCP`. Tipo della card verificato senza coercizione; duplicati e `CONTINUE` come le altre (ADR-03.a).
+- Keyword interpretate in più: `ASTRTSTP`, `ASTRDPAT`, `ASTRDXOF`, `ASTRDYOF`, `ASTRDMTH`, `ASTRDVER`, `ASTRDKEP`, `ASTRDVAR`, `ASTRVSCP`, `ASTRCONS`, `ASTRWCSS`, `ASTRWCSR` (le ultime tre sono di M3.g, §b.20). Tipo della card verificato senza coercizione; duplicati e `CONTINUE` come le altre (ADR-03.a).
 - HDU `COVERAGE` ammesso, oltre a `INVALID` e `VARIANCE`; HDU `CHANCOV` (ADR-17.b §b.4) ammesso con `VARIANCE`.
-- Limiti: `max_file_bytes` copre campioni, `INVALID`, `VARIANCE` e `CHANCOV` (ADR-17.b §b.4) f64, cioè 26 byte per campione (8 + 2 + 8 + 8: `CHANCOV` ha tre piani per ogni terna di campioni di un `rgb`): `2^28 · 26 + 16 MiB = 6 672 MiB`. Gli altri limiti non cambiano. Il preflight aggiunge `CHANCOV` al picco se l'HDU esiste. T-M2A-05 si riesegue sul confine a 26 byte. L'HDU `COVERAGE` f64 aggiunge 8 byte per campione, cioè 34: `2^28 · 34 + 16 MiB = 8 720 MiB`; il limite a 34 byte, il picco con la coverage e T-M3A-TYP-11 sono dell'unità che implementa l'HDU `COVERAGE` (M3.g: G0a per il testo di questo punto, G10 per il codice).
+- Limiti: `max_file_bytes` copre campioni, `INVALID`, `VARIANCE`, `CHANCOV` (ADR-17.b §b.4) e `COVERAGE` f64, cioè 34 byte per campione (8 + 2 + 8 + 8 + 8: `CHANCOV` ha tre piani per ogni terna di campioni di un `rgb`, `COVERAGE` un campione per pixel e per piano): `2^28 · 34 + 16 MiB = 8 720 MiB`. Il limite con `CHANCOV` e senza coverage è 26 byte, `2^28 · 26 + 16 MiB = 6 672 MiB`; l'HDU `COVERAGE` ne aggiunge 8 (decisione 2 di `docs/decisions/M3-interfacce.md`, testo di M3.g in G0a, codice in G10). Gli altri limiti non cambiano. Il preflight aggiunge `CHANCOV` e `COVERAGE` al picco se gli HDU esistono. T-M2A-05 si riesegue sul confine a 34 byte (T-M3A-TYP-11).
 - `operator_output_invariants_hold` aggiunge: `variance_scope` presente se c'è `variance`, uguale a `marginal` se c'è anche `demosaic`; coverage finita in `[0, 1]`; coverage 0 implica `support_incomplete`; `demosaic` solo con `layout = rgb`.
 
 ### b.9 Errori aggiunti
@@ -394,7 +394,8 @@ Alpha non è un campo di `image` in ADR-03.b. Se un formato di export lo richied
 | Keyword `ASTRD*` incomplete; su layout non `rgb`; con valore non riconosciuto | `invalid_input`; `invalid_input`; `unsupported` | `fits.demosaic_incomplete`; `fits.demosaic_layout`; `fits.demosaic_value` |
 | `ASTRVSCP` non riconosciuta; senza HDU `VARIANCE` | `unsupported`; `invalid_input` | `fits.variance_scope`; `fits.variance_scope_without_plane` |
 | Ingresso `marginal` a un operatore che assume indipendenza | `unsupported` | `var.marginal_input` |
-| Invarianti di `coverage` violati; coverage letta fuori intervallo | `invalid_input` | `image.coverage`; `fits.coverage_range` |
+| Invarianti di `coverage` violati (valore non finito o fuori da `[0, 1]`, coverage 0 senza `support_incomplete` in un'immagine prodotta, buffer di dimensione diversa da campioni × piani × `sample_type`); coverage letta fuori intervallo | `invalid_input` | `image.coverage`; `fits.coverage_range` |
+| `ASTRCONS` con un valore non riconosciuto; `ASTRWCSS` con un valore non riconosciuto; `ASTRWCSR` senza `ASTRWCSS = invalid` o `ASTRWCSS = invalid` senza `ASTRWCSR` | `unsupported`; `unsupported`; `invalid_input` | `fits.conserved_quantity`; `fits.wcs_status`; `fits.wcs_status_reason` |
 | Maschera fotografica di geometria diversa dall'immagine | `invalid_input` | `mask.edit_geometry` |
 | `mask_info` incoerente | `invalid_input` | `mask.info` |
 
@@ -410,11 +411,11 @@ Tolleranze e criteri fissati qui, prima di ogni misura. Oracle scritti a mano ne
 | T-M3A-TYP-04 | `sample_kind` per i quattro pattern × quattro coppie di offset su una griglia 4×4 × 3 piani, contro una tabella scritta a mano; `measured_preserved` falso: tutto `interpolated`; ogni invariante di `demosaic` violato uno alla volta | Esatta: 0 differenze; `image.demosaic` |
 | T-M3A-TYP-05 | Keyword `ASTRD*`: scrittura e rilettura identiche; ciascuna tolta una alla volta; presenti su `mono`, `cfa`, `multi_plane`; valori non riconosciuti; `BAYERPAT` su un RGB | `fits.demosaic_incomplete`, `fits.demosaic_layout`, `fits.demosaic_value`, `fits.cfa_planes` |
 | T-M3A-TYP-06 | `ASTRVSCP` scritta e riletta con i due valori; valore ignoto; keyword senza `VARIANCE`; immagine prodotta con varianza e senza `variance_scope`: invariante falso; RGB con `demosaic` e `variance_scope = independent`: invariante falso; uscita della calibrazione: `variance_scope = independent`; calibrazione con un ingresso `marginal` | Esatta; stop con i codici di §b.4; zero calcoli nella calibrazione (contatore del `fault_injector`) |
-| T-M3A-TYP-07 | Coverage: valori 0, 1, `−0`, `nextafter(1, 2)`, `nextafter(0, −1)`, `NaN`, ±Inf; coverage finita su pixel invalidi accettata; coverage 0 senza `support_incomplete` in un'immagine prodotta; HDU `COVERAGE` scritto e riletto; HDU con valore fuori intervallo, BITPIX diverso o geometria diversa | Confini e `−0` accettati, gli altri valori `image.coverage`; invariante falso; rilettura bit-esatta; `fits.coverage_range`, `fits.extension_encoding`, `fits.extension_geometry` |
+| T-M3A-TYP-07 | Coverage: valori 0, 1, `−0`, `nextafter(1, 2)`, `nextafter(0, −1)`, `NaN`, ±Inf; coverage finita su pixel invalidi accettata; coverage 0 senza `support_incomplete` in un'immagine prodotta; buffer della coverage di dimensione sbagliata; HDU `COVERAGE` scritto (anche dallo scrittore a flusso) e riletto, anche a blocchi con `fits_block_source` per ogni altezza dei blocchi; HDU con valore fuori intervallo, BITPIX diverso o geometria diversa | Confini e `−0` accettati, gli altri valori `image.coverage`; invariante falso; `image.coverage` senza lettura fuori dai limiti; rilettura bit-esatta, lettura a blocchi bit-identica alla lettura intera; `fits.coverage_range`, `fits.extension_encoding`, `fits.extension_geometry` |
 | T-M3A-TYP-08 | Maschera `INVALID` con il bit 9 letta; con un bit fra 10 e 15 | Lettura riuscita; `fits.invalid_reserved_bits` |
 | T-M3A-TYP-09 | `static_assert` di non convertibilità e non costruibilità fra `invalid_mask`, `edit_mask`, `coverage_plane`, `variance_plane`, in entrambe le direzioni; `check_edit_mask` con larghezza o altezza diverse | Compilazione; `mask.edit_geometry` |
 | T-M3A-TYP-10 | `mask_info`: per ogni `kind`, `rasterizer` presente e assente, `sources` con 0, 1 e 2 elementi, `revision = 0` | Ammesse solo le combinazioni della tabella di §b.7; le altre `mask.info` |
-| T-M3A-TYP-11 | T-M2A-05 rieseguito con il nuovo `max_file_bytes` e con l'HDU `COVERAGE` nel picco del preflight | Confine passa, confine+1 si ferma senza allocazione |
+| T-M3A-TYP-11 | T-M2A-05 rieseguito con il nuovo `max_file_bytes` (34 byte per campione, `2^28 · 34 + 16 MiB` = 8 720 MiB, §b.8) e con l'HDU `COVERAGE` nel picco del preflight | Confine passa, confine+1 si ferma senza allocazione |
 | T-M3A-TYP-12 | `equivalent_content` su coppie di immagini valide che differiscono in un solo elemento: presenza di `decoder_state`, `demosaic`, `variance_scope`, `coverage`, e per ciascuno un campo o un valore diverso; coppie che differiscono solo nell'origine di `decoder_state.source` | Diverse: `false` per ogni coppia; solo origine: `true` |
 
 Test del piano che questi alimentano: T-IO-01 (import RAW, M3.s), i test di debayer di C-03 (M3.d), G-MASK (M3.j). I test della varianza dei campioni interpolati (oracle razionale per `linear_weights`, Monte Carlo per `fixed_weight_approximation`) sono di C-03 e si fissano nel suo campo 9.
@@ -495,11 +496,11 @@ Regole:
 
 Misure di C-04 (stelle; L12 di `docs/decisions/M3e-lacune.md`, punto 71 di `docs/decisions/M3-interfacce.md`): l'insieme accettato lo dichiara il contratto C-04 (E0b), con due `measure_acceptance`, geometrico e radiometrico, applicati dopo `linear_ancestor_required` e prima di ogni calcolo. Nessun codice nuovo.
 
-Le altre capability elencate al §7.3 riga 699 hanno già un tipo: CFA è `plane_layout`/`cfa`; calibrazione, stacking e analisi sono righe della tabella delle operazioni (§b.14), che i contratti di stacking e di analisi estendono; il display è sempre ammesso (`inventory`, `preview`, `export_bundle`). Di §7.13, `linear` è `lin` e `wcs_valid` è di ADR-10. Tile e piramide sono opzioni dell'aggregato ADR-03 (riga 2564, colonna «Opzioni»), non parte della proposta, e non sono tipi di `.b`.
+Le altre capability elencate al §7.3 riga 699 hanno già un tipo: CFA è `plane_layout`/`cfa`; calibrazione, stacking e analisi sono righe della tabella delle operazioni (§b.14), che i contratti di stacking e di analisi estendono; il display è sempre ammesso (`inventory`, `preview`, `export_bundle`). Di §7.13, `linear` è `lin` e `wcs_valid` è di ADR-10: lo stato del WCS è il campo `wcs_status` di §b.20, e la capability la produce `valid`, la revocano `invalid` e `absent`. Tile e piramide sono opzioni dell'aggregato ADR-03 (riga 2564, colonna «Opzioni»), non parte della proposta, e non sono tipi di `.b`.
 
 ### b.14 Tabella delle operazioni e ADR-16.b §b.2
 
-Le righe di R1 restano. `calibrate` resta la riga della ricetta `.a` (ADR-16.a: quattro ingressi `raw`). La calibrazione `.b` usa tre righe nuove, assegnate a ogni ingresso dal suo ruolo e dal suo stato dichiarato secondo ADR-16.b §b.2; il debayer (F-CAL-08, C-03) usa la quarta, `demosaic`:
+Le righe di R1 restano. `calibrate` resta la riga della ricetta `.a` (ADR-16.a: quattro ingressi `raw`). La calibrazione `.b` usa tre righe nuove, assegnate a ogni ingresso dal suo ruolo e dal suo stato dichiarato secondo ADR-16.b §b.2; il debayer (F-CAL-08, C-03) usa la quarta, `demosaic`; il resampling (F-REG-03, C-06) usa la quinta, `resample`:
 
 | Operazione | Ingressi (ADR-16.b §b.2) | Fase ammessa | Linearità ammessa |
 |---|---|---|---|
@@ -507,10 +508,11 @@ Le righe di R1 restano. `calibrate` resta la riga della ricetta `.a` (ADR-16.a: 
 | `calibrate_master_raw` | bias, `D`, `DF`, flat `raw` | `raw` | `linear` |
 | `calibrate_master_prepared` | `D'`, `DF'`, flat `corrected_unnormalized`, flat `calibrated` | `raw`, `calibrated` | `linear` |
 | `demosaic` | immagine `cfa` calibrata: uscita di un nodo di calibrazione del progetto, oppure FITS con fase `calibrated` dichiarata | `calibrated` | `linear` |
+| `resample` | immagine calibrata: uscita di un nodo di calibrazione o di debayer del progetto, oppure FITS con fase `calibrated` dichiarata | `calibrated` | `linear` |
 
 Regole (T-M3A-TYP-18):
 
-- `prestacked` non è ammessa in nessuna delle quattro righe.
+- `prestacked` non è ammessa in nessuna delle cinque righe.
 - Esito di `require_operation_allowed`: codici di R1, la fase prima della linearità (`op.phase_blocked`, `op.linearity_blocked`), con il ruolo dell'ingresso nel contesto.
 - Nell'analisi (G-CAL, ADR-16.b §b.1) un master fuori dalla sua riga è `excluded` con motivo `phase` o `linearity` (ADR-16.b §b.3), non uno stop. Un light fuori dalla sua riga ferma l'analisi con quei codici, perché senza light non esiste alcuna ricetta. Nel preflight del nodo valgono ADR-16.b §b.8 e §b.9.
 - Un master di stato `unknown`, `scaled` o incompleto non ha riga: è `excluded` per stato (ADR-16.b §b.2) prima del controllo di fase.
@@ -526,6 +528,13 @@ Regole della riga `demosaic` (T-M3D-ADM-01; le altre condizioni di ingresso del 
 - Fase assente (FITS senza `ASTRPHAS` e senza dichiarazione): stop `metadata_missing`, come la calibrazione (`calib.metadata.phase`), prima di ogni calcolo.
 - Nero non sottratto (`calib.offset.known_not_removed`) o di stato ignoto (`calib.offset.unknown`, il caso di un light FITS con `light.none`): ammessi; il codice si propaga con `merge_measure` (§b.13) e il comportamento del kernel sugli offset per posizione del periodo CFA lo prova T-M3D-KER-01.
 - La fase dell'uscita del debayer è `calibrated`, copiata dall'ingresso: ADR-03 non ha una fase «debayerizzata», e `demosaic` presente la distingue. T-M3A-TYP-18 resta sulle tre righe della calibrazione; la riga `demosaic` la prova T-M3D-ADM-01.
+
+Regole della riga `resample` (decisione L15 di `docs/decisions/M3g-lacune.md`, punto 76; T-M3G-STOP-01, parte job, unità G11):
+
+- Esito di `require_operation_allowed` come per le altre righe, nel preflight e prima di ogni lettura di campioni: fase prima della linearità. `raw` e `prestacked`: `incompatible`, `op.phase_blocked`; linearità `nonlinear` o `unknown`: `incompatible`, `op.linearity_blocked`. Limite dichiarato: un contratto successivo (per esempio C-09 di M3.k) può estendere la riga con le sue fixture; `prestacked` esce dalla riga perché non c'è un contratto né una fixture (una pila importata, `prestacked`, ha di solito varianza assente o `unknown`).
+- Fase dell'uscita `calibrated`, copiata dall'ingresso: il resampling non impila e non calibra. L'uscita porta `demosaic` assente (§b.3), `variance_scope = marginal` se ha il piano di varianza e assente altrimenti (ingresso senza varianza, L10 A; §b.4 vieta la portata senza piano), coverage presente, `conserved_quantity` dichiarata (§b.20) e `samples.interpolated` in `measure` (§b.13).
+- Ingresso con coverage presente (L16, punto 76 e decisione del coordinatore sulla revisione di G0a): dopo fase e linearità, sulla presenza del campo `coverage` e non sui suoi valori, `unsupported`, `resample.input_coverage`, 0 calcoli. Una coverage composta non è esatta (la frazione per cella non dice quale parte è coperta) e la calibrazione fa lo stesso (`calib.coverage_input`). La regola vale anche per la funzione pura di G6 chiamata senza preflight. Un doppio ricampionamento non è P0: si compongono le trasformazioni in un solo passo.
+- Le funzioni pure di resampling (righe, kernel, operatore su un'immagine in memoria) non passano dal preflight sulla fase e la linearità: chi le chiama senza il job (per esempio Q13 di M3.q) dichiara fase e linearità dei suoi ingressi. La riga si applica al job `warp.resample`.
 
 ### b.15 Modifiche a §b.1–b.11 e ad ADR-03.a
 
@@ -580,3 +589,37 @@ Decisione: `docs/decisions/M3c-lacune.md`, L3, opzione 3B. Contratto della mappa
 - **Immagine della mappa.** È un'immagine `image` con un piano, layout `mono` o `cfa`, campioni in {0, 1}, `unit = dimensionless`, maschera tutta a 0 e `variance`, `coverage`, `decoder_state` assenti; i controlli propri (valori, bit, HDU vietati) sono di C-01.b-bpm §bpm.2 (codici `bpm.*`), non di `validate_image`. Usata in uno slot di master non ha descrittore: si applica la regola esistente (`calib.master_state_unknown`).
 
 Verifica: T-M3C-BPM-05 (marcatura, NaN, conteggi, rilettura dal FITS), T-M3A-C01-09 esteso; T-M3A-TYP-08 rieseguito invariato.
+
+### b.20 Grandezza conservata, stato del WCS e card dipendenti dalla geometria (F-REG-03, M3.g)
+
+Decisioni: L2, L6 e L8 di `docs/decisions/M3g-lacune.md` (punto 76 di `docs/decisions/M3-interfacce.md`; punti 6, 25 e 46). Unità: G6 (scrive la grandezza conservata), G8 (campi, keyword, filtro delle card), G9 (stato del WCS dell'uscita). La rappresentazione del WCS e il controllo G-WCS sono di ADR-10 (G0b); qui solo i campi e le keyword che l'immagine porta.
+
+**Grandezza conservata.** `image.conserved_quantity` (`std::optional<conserved_quantity>`), con i valori `surface_brightness` (valore medio per unità di area: resta lo stesso) e `integrated_flux` (flusso integrato: brillanza per `|det J|` del pixel d'uscita, §8.6.2). L'operatore che la determina la imposta (il resampling, C-06); un operatore che non cambia il significato dei valori la copia; uno che lo cambia la toglie e lo dichiara nel proprio contratto. L'assenza del campo è uno stato dichiarato («non dichiarata»), mai un valore di default: un'immagine mai ricampionata non la porta, e chi confronta più immagini (la pila, H3g di M3.h) confronta anche l'assenza.
+
+- FITS: keyword `ASTRCONS` (stringa `surface_brightness` o `integrated_flux`, senza distinzione di maiuscole), scritta quando il campo è presente. **`BUNIT` resta l'unità dei pixel** (`pixel_unit`: `adu`, `electron`, `dimensionless`): la grandezza conservata non va in `BUNIT`, che rifiuta ogni altro valore con `fits.bunit`. Valore diverso: `unsupported`, `fits.conserved_quantity`.
+- `equivalent_content` confronta presenza e valore (T-M3G-META-01).
+
+**Stato del WCS.** `image.wcs_status` (`std::optional<wcs_status>`): `valid`, `invalid` (con un motivo, stringa breve di ADR-10) o `absent`. Il campo vuoto significa «non valutato» (un file senza la keyword, un'immagine che nessun operatore ha valutato) ed è distinto da `absent` («l'immagine non ha WCS»). Le card WCS restano in `header_cards`, lette su richiesta da ADR-10 (nessun'altra card WCS è interpretata); lo stato è un campo proprio, riletto dal file. La capability `wcs_valid` (§b.13) è concessa da `valid`, revocata da `invalid` e `absent`; da `invalid` e `absent` i consumatori che richiedono un WCS si fermano (G-WCS, ADR-10).
+
+- FITS: keyword `ASTRWCSS` (stringa `valid`, `invalid` o `absent`, senza distinzione di maiuscole) e `ASTRWCSR` (stringa, al più 68 caratteri: il motivo, presente se e solo se `ASTRWCSS = invalid`). Valore di `ASTRWCSS` non riconosciuto: `unsupported`, `fits.wcs_status`. `ASTRWCSR` senza `ASTRWCSS = invalid`, o `ASTRWCSS = invalid` senza `ASTRWCSR`: `invalid_input`, `fits.wcs_status_reason`.
+- `equivalent_content` confronta presenza, stato e, per `invalid`, il motivo: due motivi diversi non sono contenuto equivalente.
+- L'uscita del resampling porta il WCS del frame di riferimento con il suo stato (punto 6; G9), non le card WCS dell'ingresso.
+- Un `valid` riletto da un file esterno non è una prova: la regola di fiducia della keyword (se il controllo strutturale di G-WCS si rifà alla lettura) è di ADR-10 (G0b); un `wcs_status` vuoto («non valutato») è un quarto stato e non vale `absent`.
+
+**Card dipendenti dalla geometria e dal campionamento (L8).** Lo scrittore FITS riscrive le card non interpretate verbatim; senza una regola, un'immagine ricampionata erediterebbe card che descrivono la geometria dell'ingresso (§8.6, «Non si conserva un WCS vecchio su una geometria nuova»). Elenco chiuso:
+
+- il gruppo WCS, in forma primaria e alternativa `A`…`Z`: `WCSAXES`, `WCSNAME`, `CTYPEi`, `CUNITi`, `CRVALi`, `CRPIXi`, `CDELTi`, `CROTAi`, `PCi_j`, `CDi_j`, `PVi_m`, `PSi_m`, `RADESYS`, `RADECSYS`, `EQUINOX`, `EPOCH`, `LONPOLE`, `LATPOLE`, e le card SIP (`A_ORDER`, `B_ORDER`, `AP_ORDER`, `BP_ORDER`, `A_i_j`, `B_i_j`, `AP_i_j`, `BP_i_j`, `A_DMAX`, `B_DMAX`); `CDELTi` è nel gruppo anche quando convive con `CDi_j`;
+- le card IRAF di trasformazione `LTVi` e `LTMi_j` e le sezioni `DATASEC`, `TRIMSEC`, `BIASSEC`;
+- i campi interpretati `roi_x`, `roi_y` (`XORGSUBF`, `YORGSUBF`) e `binning_x`, `binning_y` (`XBINNING`, `YBINNING`);
+- le card di campionamento `XPIXSZ`, `YPIXSZ`, `SECPIX`, `PIXSCALE`, `CCDSUM`;
+- gli errori del WCS `CRDERi`, `CSYERi` e le sezioni IRAF `CCDSEC`, `DETSEC`.
+
+Regola, per ogni operatore che cambia la geometria o il campionamento (G8 la implementa come una funzione sola):
+
+1. le card e i campi dell'elenco si tolgono dall'uscita e si elencano nel report del nodo;
+2. quando la griglia d'uscita è quella di un frame di riferimento (il resampling P0: la griglia d'uscita è la griglia del riferimento, punto 6), si sostituiscono con quelle del riferimento, e sono assenti se il riferimento non le ha: il gruppo WCS secondo la sorgente dichiarata dalla ricetta (punto 25), `header` (le card del frame di riferimento) oppure `artifact` (le card scritte dallo scrittore di `astro.wcs.v1`, ADR-10), mentre le card di campionamento e i campi interpretati vengono sempre dall'header del frame di riferimento;
+3. le altre card passano invariate.
+
+Limite dichiarato: le card strumentali fuori dall'elenco chiuso (per esempio `HIERARCH ESO DET WIN1 BINX`, `HIERARCH ESO DET CHIP1 PSZX`) passano invariate. Non sono false se tutti i frame vengono dallo stesso rivelatore con la stessa finestra, che è il caso del resampling P0 su una pila, ma restano un limite. Sul dato reale di PUB-REG-01 si verifica solo il gruppo WCS; i casi `XBINNING`, `XPIXSZ` e `SECPIX` si verificano su fixture sintetiche. Un operatore a monte che sposta l'origine senza aggiornare `CRPIX` (il crop dell'import RAW, M3.a) non è corretto da questa regola: è un rinvio (`plans/M3g.md` §12).
+
+Test: T-M3G-META-01 (`ASTRCONS`: scrittura, rilettura, valore ignoto; `equivalent_content` su `conserved_quantity` e su `wcs_status`, motivo compreso), T-M3G-WCS-01 (`ASTRWCSS`/`ASTRWCSR`, filtro e sostituzione delle card, caso a scala ≠ 1), T-M3G-WCS-04 (fuzz del parser delle card). Impatto sul confine del lettore: `is_interpreted` e `interpret_header` riconoscono le tre keyword; `uninterpreted_keywords` cambia solo per i file che le portano, che oggi nessun artefatto ha, quindi nessun report esistente cambia e nessuna chiave di nodo cambia.
