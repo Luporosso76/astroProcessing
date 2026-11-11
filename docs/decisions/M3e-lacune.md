@@ -1,8 +1,8 @@
 # Lacune di M3.e: domande aperte per il coordinatore
 
-Stato: L1, L11 (formato e coordinate), L15, L16, L17 e la statistica di L5 **decise dal coordinatore** con le decisioni sulle interfacce fra le slice di M3 («DI-M3 punto N», `docs/decisions/M3-interfacce.md` del checkout principale, punti 1-65); di L7 l'informazione «saturazione valutata» la espone M3.c (punto 15); le altre **APERTE**, con fatti, opzioni e raccomandazione. DI-M3 punti 23 e 27 applicati a L1 e L5 (misure sulla pila a M3.h; funzioni pure con la covarianza dei pixel come argomento). Dopo la review del giro 2: L5 con la statistica e la distribuzione nulla calcolabili nel prodotto (raccomandazione N1), L4 con lo spostamento del fondo (raccomandazione condizionata), L8 e L18 con i criteri resi espliciti. Le aperte le decide il coordinatore in E0a, con le regole di `AGENTS.md` (decisione tecnica dopo le evidenze, registrata qui). Nessuna richiede l'utente: non toccano GUI, licenze irreversibili, costi o credenziali.
+Stato: tutte le lacune sono **decise dal coordinatore**. L1, L11 (formato e coordinate), L16, L17 e la statistica di L5 con le decisioni sulle interfacce fra le slice di M3 («DI-M3 punto N», `docs/decisions/M3-interfacce.md` del checkout principale, punti 1-74); di L7 l'informazione «saturazione valutata» la espone M3.c (punto 15); le altre (L2…L14, L18, con la conseguenza e l'effetto sul gate di L5) al punto 71 della stessa raccolta, secondo le raccomandazioni scritte sotto, e registrate nell'unità E0a; L15 rettificata al punto 74 d (opzione B); limite dei candidati, limite del formato `json` e codici del lettore al punto 73. DI-M3 punti 23 e 27 applicati a L1 e L5 (misure sulla pila a M3.h; funzioni pure con la covarianza dei pixel come argomento). Dopo la review del giro 2: L5 con la statistica e la distribuzione nulla calcolabili nel prodotto (raccomandazione N1), L4 con lo spostamento del fondo (raccomandazione condizionata), L8 e L18 con i criteri resi espliciti. Fatti, opzioni e raccomandazioni restano scritti sotto; ogni lacuna porta la riga «DECISA». Nessuna richiede l'utente: non toccano GUI, licenze irreversibili, costi o credenziali.
 
-Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§8.15, §10.5 C-04, §10.16 C-15, §11.11, §13.2, registro dell'appendice D); `docs/contracts/ADR-09-algoritmi.md`, `ADR-03-pixel-maschere.md`, `ADR-17-varianza.md`, `ADR-07-cpu-simd.md`, `BASE-confini.md`; `docs/decisions/M3b-lacune.md`; `docs/licenses.md`; codice letto con `codegraph` e `grep` sul checkout principale, albero `2f4d34e`. Ricerca di testo normativo sui temi delle lacune: `grep -rn "G-NOISE-L\|G-PSF\|F-REG-01\|C-04\|M3\.e"` e `grep -rni "scoring\|punteggio\|HFD\|eccentric\|lista stelle\|cosmic"` su `docs/contracts/` e `docs/decisions/`: solo ADR-09.b righe 23, 37, 123, 194 e F-IO-03 riga 12 (punteggio dell'Advisor, altro tema).
+Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§8.15, §10.5 C-04, §10.16 C-15, §11.11, §13.2, registro dell'appendice D); `docs/contracts/ADR-09-algoritmi.md`, `ADR-03-pixel-maschere.md`, `ADR-17-varianza.md`, `ADR-07-cpu-simd.md`, `BASE-confini.md`; `docs/decisions/M3b-lacune.md`; `docs/licenses.md`; codice letto con `codegraph` e `grep` sul checkout principale, albero `2f4d34e`. Ricerca di testo normativo sui temi delle lacune: `grep -rn "G-NOISE-L\|G-PSF\|F-REG-01\|C-04\|M3\.e"` e `grep -rni "scoring\|punteggio\|HFD\|eccentric\|lista stelle\|cosmic"` su `docs/contracts/` e `docs/decisions/`: solo ADR-09.b §b.1, §b.2 (famiglia e), §b.4 (riga C-04), §b.9 e F-IO-03 (punteggio dell'Advisor, altro tema).
 
 ---
 
@@ -50,6 +50,8 @@ Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§8.15, §10.5 C-04, §1
 
 **Raccomandazione: D** (cambiata rispetto alla prima bozza, che raccomandava B: il bias cromatico rende B inadatto al fit). Dominio di validità in C-04 per il sottocampionamento: FWHM sul sottoreticolo sotto una soglia dichiarata → astensione `stars.undersampled`, non un altro metodo. Unità: E6c, con T-M3E-CFA-01, CFA-02 e le varianti CFA a stelle colorate di T-M3E-C04-03 e 04. A resta possibile come alternativa più semplice se il coordinatore preferisce un solo reticolo.
 
+**DECISA: D, coordinatore, punto 71.** Superpixel 2×2 per la sola detection; fit e metriche sul sottoreticolo del canale dichiarato, con coordinate e FWHM in pixel nativi dell'immagine CFA dopo il crop. Sotto la soglia di FWHM sul sottoreticolo dichiarata in C-04 la stella si astiene con `stars.undersampled`; nessun altro metodo. Unità: E6c (T-M3E-CFA-01, CFA-02), varianti CFA di T-M3E-C04-03 e 04.
+
 ---
 
 ## L3. Kernel di detection e famiglia del profilo: forma del confronto
@@ -57,7 +59,7 @@ Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§8.15, §10.5 C-04, §1
 **Domanda.** Come si fa il confronto fra candidati che ADR-09.b §b.1 impone a C-04, e quali candidati entrano?
 
 **Fatti.**
-- ADR-09.b §b.1 (riga 23): per C-04 la scelta dipende da «crowding e SNR»; il contratto fissa prima metriche, soglie, fixture e criterio, confronta solo su fixture di sviluppo con seed disgiunti dal gate, registra il confronto e nomina un solo metodo P0. `docs/evidence/M3-entry-ADR09b.md` riga 15: la scelta del metodo di C-04 è fuori dall'ADR.
+- ADR-09.b §b.1 («Regola per la scelta fra candidati»): per C-04 la scelta dipende da «crowding e SNR»; il contratto fissa prima metriche, soglie, fixture e criterio, confronta solo su fixture di sviluppo con seed disgiunti dal gate, registra il confronto e nomina un solo metodo P0. `docs/evidence/M3-entry-ADR09b.md` riga 15: la scelta del metodo di C-04 è fuori dall'ADR.
 - §8.15: Gaussiana e Moffat possono avere la stessa FWHM e ali diverse; C-15 campo 9 e `plans/M3.md` riga 115 usano fixture Gaussiane e Moffat. La Moffat tende alla Gaussiana per `β → ∞`: con `β` limitato resta un bias di modello su stelle Gaussiane, da derivare.
 - `AGENTS.md`, «Perimetro»: il codice degli spike sta isolato in `tmp/` e non si integra.
 
@@ -67,6 +69,8 @@ Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§8.15, §10.5 C-04, §1
 - C. Nessun confronto: C-04 sceglie a priori con una motivazione. Contrario a §b.1 per C-04.
 
 **Raccomandazione: A** (invariata; il confronto è diviso in E3a ed E3b per dimensione). Il record del confronto resta verificabile nel repository e T-M3-ADR09-01 ne trova i commit. Il criterio raccomandato per la famiglia è l'errore su FWHM e parametri rispetto a Cramér–Rao su entrambe le classi di fixture, con il bias di modello derivato; per il kernel, completezza e falsi positivi a SNR fissato.
+
+**DECISA: A, coordinatore, punto 71.** Confronto in due unità di soli test, E3a (kernel) ed E3b (famiglia), con i prototipi in `tests/dev/`; margini P preregistrati in E1 per ogni candidato prima dei record; il metodo si nomina in C-04 dopo i confronti. Candidati: kernel Gaussiano di larghezza dichiarata e kernel a cappello; profilo Gaussiano ellittico e Moffat ellittica con `β` libero entro limiti dichiarati.
 
 ---
 
@@ -97,6 +101,8 @@ Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§8.15, §10.5 C-04, §1
 
 
 **Vincolo deciso dal coordinatore (DI-M3 punto 29).** Il valore del fondo è offerto come funzione pura su ogni immagine lineare, `marginal` compresa, senza argomento di covarianza (lo usa M3.j per oggetto e sfondo): qualunque modello si scelga qui, lo stimatore del valore usa solo campioni e maschera d'invalidità; l'incertezza `wᵀCw` è una funzione separata con la covarianza come argomento (`plans/M3e.md` E5).
+
+**DECISA: B con M1 condizionata, coordinatore, punto 71.** Mappa del fondo a griglia per la detection e per G-PSF; nel fit di ogni stella un fondo locale costante libero; meccanismo di esclusione M1 (fondo senza maschera, detection, G-NOISE-L fuori dalla maschera dilatata). Condizione, da verificare in E0b prima di scrivere C-04: lo spostamento `Δb` derivato alla densità massima del dominio sta nel margine di T-M3E-PSF-01; se non ci sta, vale M2 (due passi fissati), che cambia solo la catena di E9 e la funzione del fondo di E5, e non la formulazione. Vincolo del punto 29 invariato.
 
 ---
 
@@ -133,6 +139,8 @@ Fatti: il prodotto non può usare l'oracle senza perdere l'indipendenza (E2c è 
 
 **Raccomandazione: A con (i).** Rischio dichiarato: su dati reali il piano della calibrazione può non descrivere il dato (rumore correlato, H-IND di ADR-17.b §b.13); lo stop è allora un esito da registrare e riapre il modello in M3.c, non si aggira. Dominio: `independent` (L1); G-NOISE-L sulla pila lo calcola M3.h (H7c) con la funzione di E5 (deciso dal coordinatore, DI-M3 punti 23 e 27; `plans/M3e.md` §12). Raccomandazione cambiata solo nella statistica (N1, sopra); A con (i) resta.
 
+**DECISA: statistica N1 (punto 31), conseguenza A, effetto sul gate (i), coordinatore, punto 71.** `inconsistent` ferma il nodo prima di ogni artefatto; `not_evaluable` toglie l'SNR con motivo e lascia le metriche geometriche. Effetto sul gate: se G-NOISE-L è `inconsistent` su PUB-LFC-01 e ferma il nodo, T-M3E-REAL-01 verifica che lo stop sia tipizzato e riproducibile, il punto 6 del gate resta aperto e il modello di rumore torna a M3.c (scritto in `plans/M3e.md` §9, punto 6, prima della misura).
+
 ---
 
 ## L6. Contenuto di G-PSF, artefatto PSF e variabilità sul campo
@@ -150,6 +158,8 @@ Fatti: il prodotto non può usare l'oracle senza perdere l'indipendenza (E2c è 
 - C. PSF come mediana dei parametri delle singole stelle. Senza covarianza propria; più debole come «PSF verificata».
 
 **Raccomandazione: A.**
+
+**DECISA: A, coordinatore, punto 71.** Artefatto PSF del frame con parametri e covarianza dal fit congiunto delle stelle selezionate a fondo fisso, normalizzazione, supporto, χ² per grado di libertà, numero di stelle, controllo di variabilità per zone del campo; esito `valid` o `invalid` con motivo. Sblocca O5, H7d e H9s di M3.h, N11 di M3.n, O9 di M3.o, Q8 di M3.q.
 
 ---
 
@@ -169,6 +179,8 @@ Fatti: il prodotto non può usare l'oracle senza perdere l'indipendenza (E2c è 
 
 **Raccomandazione: A.** L'informazione «saturazione valutata» la espone M3.c (deciso dal coordinatore, DI-M3 punto 15: unità del report e del ledger C6, dal `measure` o dalla provenance del nodo; un campo nuovo dell'immagine sarebbe una modifica di confine dichiarata in M3.c). M3.e non crea il campo e dichiara la dipendenza dal codice di M3.c (`plans/M3e.md` §3 punto 4, §7.1). Riconciliato: M3.c la espone nella voce «saturazione valutata» per ruolo del report della `.b`, artefatto dello stesso nodo dell'immagine calibrata (unità C6, T-M3C-SAT-01); il job di E10 la legge col formato `json` di E4j e il controllo di dominio di E4 la riceve come argomento.
 
+**DECISA: A, coordinatore, punto 71.** La stella satura resta nella lista con il flag `saturated`, senza parametri di fit né metriche, centroide assente; saturazione non valutata → stop `stars.saturation_not_evaluated` prima del calcolo. L'informazione la espone M3.c (punto 15). Sblocca F3 e L1 di M3.f, PU6 di M3.p, O5 di M3.h.
+
 ---
 
 ## L8. Cosmici e falsi positivi compatti
@@ -186,6 +198,8 @@ Fatti: il prodotto non può usare l'oracle senza perdere l'indipendenza (E2c è 
 
 **Raccomandazione: A.** Limite dichiarato: un cosmico esteso o una stella molto sottocampionata cadono dalla parte sbagliata; il dominio lo fissa C-04. Unità: la regola si applica in E6 sul candidato (in E9 dopo E7b se C-04 sceglie un criterio sulla FWHM del fit); fixture dei cosmici in E2a, frazioni attese in E2c.
 
+**DECISA: A, coordinatore, punto 71.** Regola di rigetto dei compatti in C-04 (`rejected_compact`, contati nel report), criterio proprio dei cosmici in T-M3E-C04-05, fuori da T-M3E-C04-02. Unità: E6 (E9 se C-04 sceglie un criterio sulla FWHM del fit).
+
 ---
 
 ## L9. Zero o poche stelle
@@ -201,6 +215,8 @@ Fatti: il prodotto non può usare l'oracle senza perdere l'indipendenza (E2c è 
 - C. Stop anche sotto il minimo dello scoring. Toglie a M3.f frame con poche stelle utilizzabili.
 
 **Raccomandazione: A.**
+
+**DECISA: A, coordinatore, punto 71.** Zero stelle misurate o maschera tutta invalida → stop tipizzato (`stars.none_detected`, `stars.no_valid_pixels`), nessun artefatto; da una stella al minimo dichiarato lista pubblicata, scoring assente con motivo `too_few_stars` e avviso, G-PSF `invalid`. Sblocca O5 di M3.h e il §3 di M3.f.
 
 ---
 
@@ -220,6 +236,8 @@ Fatti: il prodotto non può usare l'oracle senza perdere l'indipendenza (E2c è 
 - C. Punteggio relativo al lotto (miglior frame = 1). Dipende dagli altri frame: il nodo non è più funzione del solo frame.
 
 **Raccomandazione: A.** Il ranking e la scelta dei frame restano di M3.h. Flag di evento fuori da P0 con motivo dichiarato in C-04: nessun rilevatore definito; l'eccentricità mediana e il conteggio delle stelle sono pubblicati e il consumatore li legge, senza che M3.e li chiami «trailing» o «nuvole». Artefatto di scoring JSON versionato, letto da M3.f e M3.h.
+
+**DECISA: A, coordinatore, punto 71.** Vettore di metriche per frame con incertezze e punteggio scalare definito in C-04 dalle sole metriche di nitidezza e forma, senza rumore; nessuna normalizzazione rispetto al lotto; flag di evento fuori da P0. Sblocca H6 di M3.h e L8 di M3.f.
 
 ---
 
@@ -243,6 +261,8 @@ Fatti: il prodotto non può usare l'oracle senza perdere l'indipendenza (E2c è 
 
 **Campi (aperti, per E0b), allineati con M3.f (`M3f.md` §3, «Attese da M3.e», L2 A) e M3.p (`M3p-lacune.md`, L8).** Sistema di riferimento: l'immagine così come entra nella detection, dopo il crop dichiarato, cioè coordinate locali della `roi` (la prima bozza diceva «pixel del sensore»: vale solo per il riporto del percorso CFA dal superpixel o dal sottoreticolo, L2). Metadati: geometria del frame (larghezza, altezza, `roi` del crop), filtro, binning, digest dell'immagine e chiave del nodo, parametri della detection, convenzione delle coordinate, versione dello schema. Per stella: identificativo stabile, `x`, `y`, covarianza 2×2 del centroide, flusso e incertezza, FWHM sugli assi, angolo, eccentricità, SNR o motivo dell'assenza (DI-M3 punto 7), flag `saturated`, `edge`, `overlapped`, `fit_failed` con motivo; la stella con fit non convergente resta nella lista senza parametri. La lettura come ingresso di un job passa dal formato `json` del confine degli input (L17).
 
+**DECISA: A, coordinatore, punto 71** (formato e coordinate già decisi dai punti 4 e 8). L'elenco dei campi sopra è quello che E0b scrive in C-04. Sblocca F7 di M3.f, PU5 e PU6 di M3.p, Q5 di M3.q, J6a di M3.j.
+
 ---
 
 ## L12. Insiemi `measure_acceptance`
@@ -250,7 +270,7 @@ Fatti: il prodotto non può usare l'oracle senza perdere l'indipendenza (E2c è 
 **Domanda.** Quali codici di limitazione accetta ciascuna misura di C-04?
 
 **Fatti.**
-- ADR-03.b §b.13: l'insieme accettato lo dichiara il contratto di ciascuna misura; `require_measure_ready` ferma con `measure.limit_blocked`. §b.14 riga 512: le misure applicano `linear_ancestor_required`, poi `require_measure_ready`.
+- ADR-03.b §b.13: l'insieme accettato lo dichiara il contratto di ciascuna misura; `require_measure_ready` ferma con `measure.limit_blocked`. §b.14, «Regole»: le misure applicano `linear_ancestor_required`, poi `require_measure_ready`.
 - C-04 campo 2: la detection per registrazione non richiede tutti i master; SNR e metriche radiometriche solo con modello adeguato. §13.2 famiglia 3: dato «anche parzialmente calibrato o senza master, con limiti per metrica».
 
 **Opzioni.**
@@ -258,6 +278,8 @@ Fatti: il prodotto non può usare l'oracle senza perdere l'indipendenza (E2c è 
 - B. Un solo insieme per tutte le metriche: o troppo stretto per la registrazione, o troppo largo per l'SNR.
 
 **Raccomandazione: A.**
+
+**DECISA: A, coordinatore, punto 71.** Due insiemi, geometrico e radiometrico, dichiarati dal contratto C-04 (E0b, campo 2); ADR-03.b §b.13 li cita soltanto e non enumera codici.
 
 ---
 
@@ -275,6 +297,8 @@ Fatti: il prodotto non può usare l'oracle senza perdere l'indipendenza (E2c è 
 
 **Raccomandazione: A** in M3.e, con il limite nel contratto e nel report. Un sensore grande sotto budget si ferma, non degrada.
 
+**DECISA: A, coordinatore, punto 71.** Solo residenza intera, blocchi come limite dichiarato nel contratto e nel report; modello in ADR-06, «Estensione M3.e: piano del job delle stelle».
+
 ---
 
 ## L14. Percorso AVX2
@@ -286,6 +310,8 @@ Fatti: il prodotto non può usare l'oracle senza perdere l'indipendenza (E2c è 
 **Opzioni.** A. Codice scalare comune ai due percorsi, come B5. B. Kernel AVX2 per il filtro, con confronto fra percorsi (T-M2R5-02).
 
 **Raccomandazione: A.** Il costo del filtro è una baseline del benchmark (NFR-TEST-03), non una soglia.
+
+**DECISA: A, coordinatore, punto 71.** Codice scalare comune ai due percorsi; il costo del filtro è una baseline (NFR-TEST-03).
 
 ---
 
@@ -302,6 +328,8 @@ Fatti: il prodotto non può usare l'oracle senza perdere l'indipendenza (E2c è 
 - B. E4…E7b dopo il Gate M3.c, E8g dopo il Gate M3.d; gate di M3.e dopo quello di M3.d. Deviazione dall'ordine del registro da dichiarare.
 
 **Raccomandazione: A.** B solo se M3.d si blocca e il coordinatore lo registra come deviazione.
+
+**DECISA: B, coordinatore, punto 74 d (rettifica del punto 71, che scriveva A: vale il punto 63 a).** EQ ed E4j si fondono presto; E4…E12 dopo il ff del Gate M3.c (nessuna chiama codice di M3.d); il Gate M3.e dopo il Gate M3.d. L'opzione A, «codice dopo il Gate M3.d», è superata.
 
 ---
 
@@ -327,7 +355,7 @@ Fatti: il prodotto non può usare l'oracle senza perdere l'indipendenza (E2c è 
 **Stato: DECISO DAL COORDINATORE** (DI-M3 punto 14). Lacuna aggiunta dalla review: la prima bozza diceva che l'unica modifica a un file condiviso era la voce del registro.
 
 **Fatti.**
-- Il confine degli input dichiara solo FITS e RAW (`input_formats()`, `input_format.cpp:18`; BASE §2.5, riga 175).
+- Il confine degli input dichiara solo FITS e RAW (`input_formats()`, `input_format.cpp:18`; BASE §2.5).
 - Consumatori che leggono artefatti di M3.e come ingresso di un job: M3.f (`M3f-lacune.md` L1 A: la dichiarazione la aggiunge M3.e), M3.h (`M3h.md` §3, I4: scoring JSON versionato), M3.p (`M3p.md` §13, OB-11: lista con formato dichiarato).
 - `codegraph impact input_formats`: `add_input` (`sqlite_dag_store.cpp`), `import_batch` (`batch_classification.cpp`), `relink_input` (`sqlite_relink.cpp`) e i test `test_conformance_format`, `test_input_paths`, `test_hash`, `test_recovery`, `test_relink`, `test_relink_blocked`, `test_store`, `test_export`.
 
@@ -352,6 +380,8 @@ Fatti: il prodotto non può usare l'oracle senza perdere l'indipendenza (E2c è 
 - C. Ignorarlo e affidarsi al margine P senza derivazione. Contrario a «margine motivato» (ADR-09.b §b.3).
 
 **Raccomandazione: A.** Rispetta la formulazione di ADR-09.b, rende visibile il bias nei test di gate e lo misura prima di fissare i margini. Criterio preregistrato in E1: `|bias| ≤ k·σ_CR` per ogni parametro su tutta la griglia di SNR e di fondo, con `k` scritto in E1. Il caso peggiore è a basso SNR o con fondo basso: nel regime dominato dalla sorgente il bias del flusso vale circa `−N_pix/g` adu e il rapporto bias/σ decresce col flusso. Se il bias derivato in E2c viola il criterio in un punto della griglia del dominio, si torna al coordinatore con B o con un dominio ristretto, senza allentare `k`.
+
+**DECISA: A, coordinatore, punto 71.** Pesi dal piano così com'è; bias al primo ordine derivato in E2c e dichiarato in C-04 come limite; criterio `|bias| ≤ k·σ_CR` in E1.
 
 ---
 

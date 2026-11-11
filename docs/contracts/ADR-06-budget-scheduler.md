@@ -661,3 +661,112 @@ Calcolata con uno script `python3 -S` e controllata a mano; ingressi del pianifi
 |---|---|
 | T-M3D-MEM-01 | Pianificatore sui casi da-dk; `debayer_radius` = 0 lascia invariati i casi a-f (R3.1), g-o (R3.2), p-z (R2.r) e ba-bi (C-01.b-bpm, M3.c); `debayer_radius` > 0 con `bpm_sources` > 0, con un campo della residenza a blocchi della calibrazione, con `debayer_variance` = 2 e con `out_sample_bytes` = 16: `resources.planner_input`; job reale a residenza intera con budget `W_min` (termina) e `W_min` − 1 (passa a `blocks`, termina); a blocchi con budget `B_min` − 1 → stop prima di ogni prenotazione (picco del pool 0, nessun artefatto), `B_min` → termina con uscita bit-identica a quella con budget ampio; senza `scratch` e con quota `Z` − 1: stop; ingresso senza varianza (`V` = 0): `W_min` e `B_min` della riga «Senza varianza» |
 | T-M3BASE-11 (variante a blocchi del debayer) | Byte cambiato dopo P0 in una riga d'alone: `integrity`, `input.consumed_digest`; (a)-(e) di BASE §3.2 |
+
+## Estensione M3.e: piano del job delle stelle
+
+Perimetro dichiarato prima del codice (decisione L13 di `docs/decisions/M3e-lacune.md`, opzione A). Copre F-RES-03 per il job che esegue C-04 su un light calibrato (F-REG-01; unità E10 di M3.e): residenza intera, minimo fattibile e stop prima di ogni prenotazione. Non copre: residenza a blocchi (un sensore il cui minimo supera il budget si ferma, non degrada; il limite è dichiarato nel contratto C-04 e nel report); checkpoint e resume (il lavoro è per frame e si ricalcola: un checkpoint richiesto è uno stop, sotto «Ingresso»); il kernel AVX2 dedicato (L14: codice scalare comune ai due percorsi); la memoria della forma sbiancata di G-NOISE-L e delle funzioni pure sulla pila (covarianza non diagonale, finestra densa): sono del job che le chiama (`stack.stars` di M3.h), che scrive il proprio piano; il job delle stelle ha covarianza diagonale dal piano di varianza. La pressione PSI resta quella già gestita dallo scheduler per ogni job.
+
+### Ingresso
+
+Due ruoli, aperti con la dichiarazione del loro formato (BASE §2.5):
+
+- `light`: un solo FITS `.b` (mono o CFA, `variance_scope = independent`). Tre data unit letti: primario (campioni), `INVALID` e `VARIANCE`; nessun HDU `CHANCOV` (solo per `rgb`, ADR-03.b §b.8). `decode_fits` costruisce un'immagine con i campioni, la maschera a 2 byte per campione (`invalid_mask`, sempre allocata da `make_image`) e la varianza (stesso tipo dei campioni) mentre il buffer del file è ancora vivo: il picco di lettura è `fits_plan.peak_bytes` = file + campioni + maschera + varianza (ADR-03.a, «Limiti», punto 3).
+- `report`: un file `json` (formato dichiarato da BASE §2.5, emendamento J): il report della `.b` con la voce «saturazione valutata» per ruolo. Nessun piano degli header: la sola grandezza nota prima della lettura è la dimensione da `fstat`.
+
+Uscita: nessun HDU FITS e nessuna immagine. Gli artefatti sono documenti JSON canonici e testo (lista stelle, scoring, artefatto PSF, esito di G-NOISE-L, report JSON e report testuale), tenuti ciascuno in un solo buffer di byte fino a `write_files`. Nessun artefatto ha il tipo `image`: i controlli sull'immagine d'uscita (OB-20, OB-21; T-M3BASE-23 considera i soli artefatti `image`) non si applicano a questo tipo. Le regole d'uscita che dipendono dal tipo non passano da `operator_output_invariants_hold(const image&)` (punto 72 a di `docs/decisions/M3-interfacce.md`): «nessun artefatto su errore» lo verifica T-M3BASE-14 dalla voce del registro, per ogni tipo; «nessuna lista vuota con zero stelle» lo verifica T-M3E-ZERO-01 nell'unità dell'operatore (E9). La voce ha una sola variante, con `checkpoint` e `scratch` falsi (`job_type_variant`), quindi T-M3BASE-15 e T-M3BASE-19 non girano su di essa.
+
+Campo nuovo di `planner_input` che seleziona il modello delle stelle: `stars_candidates` (nome indicativo) = tetto `N_c` ≥ 1 dei candidati, parametro di ricetta obbligatorio senza default (assente: `stars.param.max_candidates`, E4; fissato in C-04, E0b; deciso dal coordinatore, punto 73); 0 lascia invariati i modelli esistenti. Con `stars_candidates` > 0 il pianificatore usa il modello qui sotto, con questi ingressi, tutti nomi indicativi: `stars_cfa` ∈ {0, 1} (immagine CFA: detection sul superpixel, L2 = D); `stars_stamp_side` = lato `m` ≥ 1 dello stampo di fit; `stars_bkg_cell` = lato `c` ≥ 1 della cella del fondo (L4); `stars_kernel_radius` = raggio `r_k` ≥ 0 del kernel di detection; `stars_report_bytes` = `R` ≥ 1, dimensione del file `report` letta con `fstat`; `input_peak_bytes` = `P`, picco di lettura del file `light` secondo ADR-03.a, «Limiti», punto 3 (`fits_plan.peak_bytes`; la coverage la aggiunge al picco l'unità di M3.g, ADR-03.b §b.8); `out_sample_bytes` = `E` (4 o 8), byte del tipo decodificato: non entra nelle formule (`P` lo contiene già) ed è validato perché `check_planner_input` richiede `out_sample_bytes` > 0 per ogni modello.
+
+Stop `invalid_input`, `resources.planner_input` (il job non usa i campi seguenti, e un campo ignorato sarebbe una scelta nascosta):
+
+- `frame_count` > 0, `bpm_sources` > 0 o `debayer_radius` > 0: i quattro campi selettori si escludono a vicenda, e lo stop è lo stesso da qualunque dei quattro lo si guardi;
+- `checkpoint` dichiarato (il job non ha checkpoint né resume);
+- un campo della residenza a blocchi diverso dal valore iniziale (`block_raw_bytes_per_row`, `block_band_bytes_per_row`, `block_regions` non nulli, `normalization_channels` ≠ 1);
+- `master_row_channels` ≠ 0 o `master_raw_frames` vero; `debayer_variance` o `debayer_invalid_hdu` ≠ 0;
+- `header_bound_bytes` ≠ 0 (nessun header di uscita);
+- `stars_cfa` fuori da {0, 1}; `stars_stamp_side`, `stars_bkg_cell` o `stars_report_bytes` uguali a 0; `out_sample_bytes` diverso da 4 e 8;
+- un campo `stars_*` diverso da 0 con `stars_candidates` = 0.
+
+### Modello
+
+Simboli: `cfa` = `stars_cfa`; `W`, `H`, `S = W·H`; `S_q = ceil(W/2)·ceil(H/2)` (superpixel 2×2 per `stars_cfa` = 1); `S_d = S` se `stars_cfa` = 0, altrimenti `S_q` (pixel della griglia di detection); `N_c`, `m`, `c`, `r_k`, `R`, `P` come sopra; `C`, `B`, `M` come in R3.1; `t` = `tile_rows` (automatico come in R3.1), `T_b = ceil(H / t)`. Costanti del modello, limiti e non misure: `Q_c = 64` (record di un candidato), `Q_b = 64` (record di una cella del fondo), `Q_o = 2048` (byte di JSON canonico per stella), `O_0 = 2^20` (documenti fissi e albero `json` di una stella), `p_max = 8` (parametri del fit: centro, flusso, fondo locale, due scale, angolo, `β`; L16 di `docs/decisions/M3e-lacune.md`), `F_t = 2^14` (matrici `p×p`, parametri e covarianze di un task), `Q_f = 2048` (risultati di una stella fra fit e serializzazione: parametri `p_max` double, covarianza 36 double, metriche con incertezze, flag, più il contributo della stella alla riduzione di G-PSF, `p_max² + p_max` double). Il modello vale per M1 di L4 (una mappa del fondo su `W×H`, una detection); M2 o un fondo per canale CFA lo emendano, in E0b. Ogni costante la conferma l'unità che la usa leggendo il proprio codice prima di scriverlo (E6: `Q_c`, filtrati ed etichette; E5: `Q_b` e il termine `G_n`, con il vincolo sotto; E7a, E7b, E8, E9: `Q_f`; E7a: `p_max`, `F_t`; E9: `Q_o`, `O_0`); un valore che non basta si emenda qui, non si aggira.
+
+```
+A_d      = S_d·(8 + 8 + 4) + 4·ceil(S_d / 2) + 18·S_q·cfa
+           filtrato f64, varianza del filtrato f64, etichette u32, genitori dell'unione (al più ceil(S_d/2) etichette
+           provvisorie con connettività 4 o 8), superpixel f64 + f64 + 2 byte (campione, varianza, maschera) se CFA
+CAND     = N_c·Q_c                                      record dei candidati
+RES      = N_c·Q_f                                      risultati per stella, dimensionati sul tetto N_c
+G_n      = 9·S                                          G-NOISE-L: residui centrati per cella (f64, 8·S) per la MAD globale
+                                                        sull'unione delle celle, più la maschera dilatata (1 byte per pixel)
+BKG      = Q_b·ceil(W/c)·ceil(H/c)                      mappa del fondo a griglia (L4); il fondo per pixel si interpola
+KT       = 16·(2·r_k + 1)²                              tabelle del kernel e del suo quadrato
+R_in     = 160·R                                        file del report (R) + albero json (104 byte per nodo più 32
+                                                        per la chiave, al più R nodi, con la crescita dei vettori di
+                                                        `parse_json`, fino a 3× in riallocazione) + forma canonica (3·R)
+OUT      = N_c·Q_o + O_0                                byte dei documenti di uscita
+shared_s = P + R_in + A_d + CAND + RES + BKG + G_n + KT + OUT + M
+T_flt    = 16·W                                         accumulatori di riga del filtro (valore e varianza)
+T_bkg    = 16·c²                                        copia dei campioni di una cella e copia di lavoro per mediana e MAD
+T_fit    = 8·m²·(5 + 2·p_max)                           stampo: campioni, varianza, pesi, modello, residui, jacobiano e sua copia di lavoro
+per_task_s = max(T_flt, T_bkg, T_fit) + F_t             le fasi dei task si susseguono, non si sovrappongono
+T_s      = max(T_b, ceil(W/c)·ceil(H/c), N_c)           limite superiore dei task di una fase
+S_min    = shared_s + per_task_s                        (minimum_feasible_bytes, un worker)
+workers  = esplicito, oppure min(C, T_s, floor((B − shared_s) / per_task_s))
+peak     = shared_s + workers·per_task_s
+working_set = shared_s + min(C, T_s)·per_task_s
+```
+
+Conteggio dei buffer e degli HDU, uno per uno. Ingresso `light`: il buffer del file (in `P`), i campioni (`S·E`), la maschera (`2·S`) e la varianza (`S·E`) dell'immagine decodificata (in `P`); G-NOISE-L e la detection leggono questi piani e non ne fanno copie. Ingresso `report`: `R_in`. Uscita: zero HDU FITS e zero immagini; `OUT` sono i byte dei documenti. Aggiunti dal job: i piani di `A_d` (la detection li costruisce una volta e li tiene per tutto il job), `CAND`, `BKG`, `KT`. Il fondo per pixel non ha un piano: si interpola dalla mappa a griglia. Vincolo su E5: G-NOISE-L (forma N1) calcola la mediana per cella con le celle del fondo (in `T_bkg`), poi la MAD globale sull'unione delle celle sui residui centrati, tenuti in `G_n` (copia di `8·S` byte, non altro); la maschera dilatata delle sorgenti è un piano di `S` byte in `G_n`, calcolato dalle etichette di `A_d`. Aggiunti anche `RES`: ogni stella scrive i propri risultati nella posizione fissata dall'ordine deterministico della lista. La PSF del frame (G-PSF) non ha una matrice densa di tutte le stelle: ogni stella calcola il proprio stampo di `T_fit` e scrive il suo contributo `p×p` in `RES`; la riduzione si esegue poi da un solo thread nell'ordine della lista, quindi il risultato è bit-identico per ogni numero di worker (vincolo su E8). Le fasi del filtro, del fondo, di G-NOISE-L e dei fit si susseguono: nessun buffer di una fase è riusato da un'altra, e tutto ciò che sta in `shared_s` è prenotato prima della prima lettura. I documenti d'uscita si costruiscono in buffer riservati alla dimensione massima, senza crescita per raddoppio.
+
+Scelta della residenza: sempre `whole`. `job_plan.spill` è assente; il piano riporta `frame_residency` = `master_residency` = `whole`. Un `scratch` presente nella configurazione non è usato.
+
+Limiti dichiarati: `T_s` è un limite superiore dei task di una fase, non il loro numero, e serve solo a non pianificare più worker dei task possibili. I buffer allineati a 64 byte (`aligned_buffer`) sprecano al più 63 byte ciascuno, assorbiti da `M`. Il pool impone solo i `pool_buffer`; quali piani lo siano lo dichiara E10 leggendo l'allocatore, e gli altri sono allocazioni contabilizzate nella prenotazione e non imposte, come `TPL` in R3.2. Le dimensioni dei documenti di uscita sono un limite (`Q_o`, `O_0`): un documento oltre il limite è uno stop del job in `finalize`, prima di `write_files`, con `limit_exceeded` `stars.output_bytes`; lo stesso stop vale per un documento oltre `json_limits::max_file_bytes` (BASE §2.5, emendamento J).
+
+Equivalenza: l'uscita è bit-identica per ogni `tile_rows` e numero di worker (T-M3E-DET-02); le riduzioni sono in ordine fisso (argomento di «Equivalenza» in R3.2).
+
+### Stop
+
+Tutti prima di ogni prenotazione e di ogni lettura dei campioni e del report, oltre a quelli di «Ingresso»:
+
+- `B < S_min` (anche in automatico): `budget`, `sched.job_exceeds_budget`, con `minimum_feasible_bytes` = `S_min`, `budget_bytes` e `residenza` = `whole`, e `residenza_blocchi` = «non prevista» nel contesto.
+- Worker esplicito con `peak > B`: lo stesso stop.
+
+Ogni grandezza si calcola con prodotti e somme controllati; oltre 2^64 − 1 lo stop è lo stesso con `non rappresentabile` al posto del valore. Il budget si controlla due volte come in ADR-03.a (dopo il piano dagli header e sul buffer effettivamente letto). Ordine nel preflight: prima i controlli di dominio di C-04 che si leggono dagli header del `light` (E4: linearità, varianza e portata, layout, `measure`); poi questo piano, con `R` da `fstat`, e la prenotazione; poi la lettura verificata del `report` e il controllo di «saturazione valutata», comunque prima di ogni calcolo; nessuna lettura del `report` precede il piano; il tetto `N_c` superato durante la detection è `limit_exceeded`, `stars.max_candidates`, e ferma il job senza artefatti, mai con una lista troncata (punto 73).
+
+### Tabella di riferimento
+
+Calcolata con uno script `python3 -S` (aritmetica intera) e controllata a mano per `shared_s`; ingressi del pianificatore dati come numeri. `W` = `H` = 1000, `S` = 10^6, `S_q` = 250 000, `E` = 4, `C` = 4, `M` = 1 048 576, `N_c` = 10 000, `m` = 15, `c` = 64, `r_k` = 4, `R` = 4096. `P` = `fits_plan.peak_bytes` di un file `.b` con tre data unit e header di 2880 byte ciascuno: file = 3·2880 + 4 000 320 + 2 001 600 + 4 000 320 = 10 010 880 (ogni data unit arrotondato a 2880 byte), più `S·(4 + 2 + 4)` = 10 000 000, cioè `P` = 20 010 880.
+
+- Mono (`stars_cfa` = 0): `A_d` = 10^6·20 + 4·500 000 = 22 000 000; `CAND` = 640 000; `RES` = 10 000·2048 = 20 480 000; `G_n` = 9 000 000; `BKG` = 64·16·16 = 16 384; `KT` = 16·81 = 1296; `R_in` = 160·4096 = 655 360; `OUT` = 10 000·2048 + 1 048 576 = 21 528 576; `shared_s` = 20 010 880 + 655 360 + 22 000 000 + 640 000 + 20 480 000 + 16 384 + 9 000 000 + 1296 + 21 528 576 + 1 048 576 = 95 381 072; `T_flt` = 16 000, `T_bkg` = 16·4096 = 65 536, `T_fit` = 8·225·21 = 37 800; `per_task_s` = 65 536 + 16 384 = 81 920; con `t` = min(64, max(1, ceil(1000/16))) = 63: `T_b` = 16, celle 256, `T_s` = max(16, 256, 10 000) = 10 000; `S_min` = 95 462 992.
+- CFA (`stars_cfa` = 1): `A_d` = 250 000·20 + 4·125 000 + 18·250 000 = 10 000 000; `shared_s` = 83 381 072; `per_task_s` = 81 920; `S_min` = 83 462 992 (`G_n` resta 9·`S` sui pixel nativi).
+- `c` = 16: `BKG` = 64·63·63 = 254 016, `T_bkg` = 4096, `T_fit` domina: `per_task_s` = 37 800 + 16 384 = 54 184; `shared_s` = 95 618 704 (cella 16: ceil(1000/16) = 63).
+- `c` = 16, `m` = 3: `T_fit` = 8·9·21 = 1512, `T_flt` domina: `per_task_s` = 16 000 + 16 384 = 32 384.
+
+| Caso | B | Variante | Atteso |
+|---|---|---|---|
+| ea | 95 462 992 | — | `whole`, workers 1, `peak` 95 462 992, sotto working set: sì |
+| eb | 95 462 991 | — | stop, `minimum_feasible_bytes` 95 462 992 |
+| ec | 209 715 200 | — | workers min(4, 10 000, floor(114 334 128 / 81 920) = 1395) = 4, `peak` = `working_set` = 95 708 752, sotto working set: no |
+| ed | 95 544 912 | — | workers min(4, 10 000, floor(163 840 / 81 920) = 2) = 2, `peak` 95 544 912, sotto working set: sì |
+| ee | 95 462 992 | workers 2 espliciti | stop, `peak` 95 544 912 |
+| ef | 83 462 992 | CFA | `whole`, workers 1, `peak` 83 462 992 |
+| eg | 83 462 991 | CFA | stop, `minimum_feasible_bytes` 83 462 992 |
+| eh | 209 715 200 | `c` = 16 | workers 4, `per_task_s` 54 184, `peak` 95 835 440 |
+| ei | 209 715 200 | `c` = 16, `m` = 3 | workers 4, `per_task_s` 32 384, `peak` 95 748 240 |
+| ej | 209 715 200 | `tile_rows` 10 | `T_b` = 100, `T_s` 10 000, workers 4, `peak` 95 708 752 |
+| ek | 100 000 000 | `frame_count` 1 | stop `invalid_input`, `resources.planner_input` |
+| el | 100 000 000 | `bpm_sources` 1 | stop `invalid_input`, `resources.planner_input` |
+| em | 100 000 000 | `debayer_radius` 2 | stop `invalid_input`, `resources.planner_input` |
+| en | 100 000 000 | `checkpoint` dichiarato | stop `invalid_input`, `resources.planner_input` |
+| eo | 100 000 000 | `block_regions` 1 | stop `invalid_input`, `resources.planner_input` |
+| ep | 100 000 000 | `header_bound_bytes` 1 | stop `invalid_input`, `resources.planner_input` |
+| eq | 100 000 000 | `out_sample_bytes` 16 | stop `invalid_input`, `resources.planner_input` |
+| er | 100 000 000 | `stars_cfa` 2 | stop `invalid_input`, `resources.planner_input` |
+| es | 100 000 000 | `stars_candidates` 0 e `stars_cfa` 1 | stop `invalid_input`, `resources.planner_input` |
+
+#### Test M3.e
+
+| ID | Clausola |
+|---|---|
+| T-M3E-MEM-01 | Pianificatore sui casi ea-es; `stars_candidates` = 0 lascia invariati i casi a-f (R3.1), g-o (R3.2), p-z (R2.r), ba-bi (C-01.b-bpm, M3.c) e da-dk (M3.d); i quattro campi selettori a coppie: stop `resources.planner_input` da ciascun lato; job reale con budget = `S_min` − 1 → stop prima di ogni prenotazione e prima della lettura dei campioni e del report (picco del pool 0, nessun artefatto), = `S_min` → termina con uscita bit-identica a quella con budget ampio, 1, 2 e 4 worker; tetto `N_c` superato → `limit_exceeded`, `stars.max_candidates`, nessun artefatto; piano nella provenance |
