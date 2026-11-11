@@ -83,7 +83,7 @@ Nessuna delle slice c…h ha codice. Bozze lette in sola lettura: M3.c, M3.d, M3
 - OK7. Report JSON versionato (`astro.post_report.v1`, nome proposto) con contatori di clipping, negativi, fuori intervallo, gamut e stadio cotto: letto da M3.r (F-ANA-01.a `requires_all` F-POST-06.a.1, riga 3887; template T0, T-A, T-B, righe 1736-1738) e da M3.s per il manifest.
 - OK8. Parte colore di ADR-10: regole per C-16 (M3.q) e C-10.b (M3.s, profilo del TIFF), insieme di bande supportato (L18).
 - OK9. `asinh`, `exp`, `sinh`, `asin` binary64 correttamente arrotondate (CORE-MATH in `third_party/core-math/`, `k_ulp = 0,5`), introdotte e verificate da K2a (deciso dal coordinatore, punto 42): M3.q (Q6t) le usa e dipende da K2a, con la fusione di quella parte dopo il Gate M3.k; `pow` e `atan2` non sono offerte (le scrive Q6t di M3.q o dimostra che non servono).
-- OK10. Funzione pura del piano di memoria per i tipi di job di M3.k (deciso dal coordinatore, punto 63 b): il campo della voce del registro (`job_types.hpp`) lo aggiunge KM con la forma dell'offerta O7 di `plans/M3o.md` (da ricetta, intestazione dell'immagine e supporto, senza leggere i pixel, restituisce `shared_bytes`, `per_task_bytes`, `minimum_feasible_bytes` del modello di ADR-06); K11 lo riempie per i tipi di M3.k con la stessa funzione che il job usa (una sola implementazione). M3.r (R17a) lo legge dal registro; un tipo senza il campo dà uno stop tipizzato di M3.r, nessuna stima sostitutiva. Lo riempiono per i loro tipi J9a, I9, DN10, SH7, N11, O9, Q10.
+- OK10. Funzione pura del piano di memoria per i tipi di job di M3.k (deciso dal coordinatore, punto 63 b): il campo della voce del registro (`job_types.hpp`) lo aggiunge KM con la forma dell'offerta OF7 di `plans/M3o.md` (da ricetta, intestazione dell'immagine e supporto, senza leggere i pixel, restituisce `shared_bytes`, `per_task_bytes`, `minimum_feasible_bytes` del modello di ADR-06); K11 lo riempie per i tipi di M3.k con la stessa funzione che il job usa (una sola implementazione). M3.r (R17a) lo legge dal registro; un tipo senza il campo dà uno stop tipizzato di M3.r, nessuna stima sostitutiva. Lo riempiono per i loro tipi J9a, I9, DN10, SH7, N11, O9, Q10.
 
 **Divergenze di interfaccia** (D1 al coordinatore; D2 e D3 chiuse)
 
@@ -142,7 +142,7 @@ Possono partire prima del Gate M3.h (documenti, protocollo, fixture, test rossi,
 | K1 | n/d | Opus | contratto nuovo: la stesura va in delega su Opus, quindi ha la sua riga nel tsv (come C0b di M3.c); revisione separata |
 | K2a | Opus | Opus | adozione di CORE-MATH (punto 42): test di equivalenza con e senza FMA hardware e di ambiente FP invariato scritti da un agente diverso da chi integra la libreria; revisione separata |
 | K2b | Opus | Opus | contratto C-09 (numerica di `h`, `h'`, bound, regime del primo ordine); revisione separata |
-| KM | Sonnet | Sonnet | campo del piano di memoria nel registro dei tipi (forma dell'offerta O7 di M3.o) con funzione di prova e test; revisione separata |
+| KM | Sonnet | Sonnet | campo del piano di memoria nel registro dei tipi (forma dell'offerta OF7 di M3.o) con funzione di prova e test; revisione separata |
 | K3 | n/d | n/d | protocollo, solo documento; nessuna riga |
 | K4a | Sonnet | n/d | generatore delle scene, solo test |
 | K4b | Opus | n/d | riferimento indipendente di `asinh` con bound proprio (L6), prodotti esatti, oracle `J Σ Jᵀ` |
@@ -198,7 +198,7 @@ Consumatori: K2b e K7 (M3.k), Q6t di M3.q e l'oracle di SH1 di M3.m, che aspetta
 
 ### KM. Campo del piano di memoria nel registro dei tipi — ~150 righe
 
-ID: BASE-confini §3 (registro dei tipi); ADR-06 (`shared_bytes`, `per_task_bytes`, `minimum_feasible_bytes`); punto 63 (b); offerta O7 di `plans/M3o.md`. Nessuna lacuna la blocca; usa solo la base (punto 47 a): si fonde presto, prima del Gate M3.h, come K2a. Con review (`tools/review.sh M3k-KM-roundN`).
+ID: BASE-confini §3 (registro dei tipi); ADR-06 (`shared_bytes`, `per_task_bytes`, `minimum_feasible_bytes`); punto 63 (b); offerta OF7 di `plans/M3o.md`. Nessuna lacuna la blocca; usa solo la base (punto 47 a): si fonde presto, prima del Gate M3.h, come K2a. Con review (`tools/review.sh M3k-KM-roundN`).
 Fa: aggiunge in coda a `job_type_entry` (`job_types.hpp:58`) un campo, la funzione pura del piano di memoria: da ricetta, intestazione dell'immagine (dimensioni, layout, piani) e supporto dei ruoli dichiarati, senza leggere i pixel, restituisce `shared_bytes`, `per_task_bytes` e `minimum_feasible_bytes` del modello di ADR-06 (M3.o lo emenda per la deconvoluzione in O0a; KM non cambia il testo di ADR-06). Il campo è vuoto per le voci esistenti: i loro inizializzatori restano validi e nessun tipo esistente cambia. Un tipo con il campo vuoto non ha piano: il consumatore (R17a di M3.r) si ferma con uno stop tipizzato, nessuna stima sostitutiva. Il job di un tipo con il campo usa la stessa funzione (una sola implementazione). Lo riempiono K11, J9a, I9, DN10, SH7, N11, O9 e Q10 per i propri tipi. Il test usa una voce di prova, non aggiunta a `registered_job_types`.
 Test: T-M3K-MEMFN-01 (classe B). Rischio: il registro cambia (18 simboli): `codegraph impact job_type_entry` prima del codice, `test_conformance`, `test_conformance_gaps`, `conformance_network` e lo strumento di completezza dei tipi rieseguiti.
 
