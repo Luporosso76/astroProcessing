@@ -1,10 +1,10 @@
 # Lacune di M3.k: domande aperte per il coordinatore
 
-Stato: **APERTE** (bozza scritta col piano `plans/M3k.md`). Le parti chiuse dalle decisioni del coordinatore (`docs/decisions/M3-interfacce.md`) sono marcate «deciso dal coordinatore» col punto; il resto non è deciso qui: per ognuna fatti, opzioni e raccomandazione. Le decide il coordinatore prima dell'unità indicata, con le regole di `AGENTS.md` (decisione tecnica dopo le evidenze, registrata qui). Nessuna richiede l'utente: non toccano GUI, licenze irreversibili, costi o credenziali. L6 porta una libreria nuova in `third_party/` (CORE-MATH, deciso dal coordinatore, punto 42): vale il vincolo del progetto (uso commerciale gratuito, licenza certa, sorgente dentro `third_party/`, nessuna dipendenza di sistema), con i test di K2a su `fma` e ambiente FP e l'emendamento di ADR-07.a riga 14 in K2a. Le derivazioni numeriche di L7, di L10 e della «Tolleranza» del piano sono verificate con `python3 -S` (frazioni e decimal) in `tmp/m3k-num/num.py`, `tmp/m3k-num/kmax.py` e `tmp/m3k-num/nnl03.py` del worktree del piano.
+Stato: **DECISE**: L1…L19 dal coordinatore al punto 78 di `docs/decisions/M3-interfacce.md` (citato come «punto N» = punto N di quel file), L6 anche al punto 42 per la valutazione e la fonte del bound, C2 al punto 62 (c); L10 decisa insieme a L12 di M3.l (punto 62 f). Fatti, opzioni e raccomandazioni restano scritti sotto; ogni lacuna porta in fondo la riga «Esito: DECISA» con le precisazioni del punto 78, il testo che la recepisce e le unità che la applicano, e le opzioni superate sono dichiarate tali. Le decisioni sono registrate nell'unità K0; gli emendamenti di K0 le recepiscono in ADR-03.b §b.14, ADR-06 «Estensione M3.k», ADR-17.b §b.7, §b.8, §b.12 e ADR-09.b §b.4 (riga C-09); il contratto C-09 (K2b) e la parte colore di ADR-10 (K1) recepiscono le altre. Le scelte di K0 dove il punto 78 lascia margine e le lacune nuove trovate in K0 sono in fondo («Scelte di K0», «Lacune nuove di K0»). Nessuna richiede l'utente: non toccano GUI, licenze irreversibili, costi o credenziali. I numeri del protocollo di L10 e del dominio di `Δ_max` si riproducono con `python3 -S tools/m3k_conti.py`; quelli di L7 li riproduce e li controlla nel contratto lo script dei conti di C-09 (K2b).
 
 Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§7.13, §8.13-§8.14, §10.10 C-09, §10.10.1, §11.7 righe 1881-1885, §11.11, §18.4, §20 ADR-10, §21.5, appendice D); `docs/contracts/ADR-17-varianza.md`, `ADR-03-pixel-maschere.md`, `ADR-09-algoritmi.md`, `ADR-07-cpu-simd.md`, `BASE-confini.md`, `ADR-06-budget-scheduler.md`; bozze in sola lettura di M3.c, M3.d, M3.e, M3.g, M3.h, M3.j, M3.l (`.claude/worktrees/m3<y>-plan/`); decisioni del coordinatore sulle interfacce (`docs/decisions/M3-interfacce.md`, punti 1-46, 47 a-c, 55 c, 58, 62, 63); codice del checkout principale al commit `2f4d34e` (`image.hpp`, `image.cpp`, `operations.hpp`, `operations.cpp`, `job_types.hpp`, `fits_blocks.hpp`, `fits_header.cpp`, `calibration.cpp`, `master.cpp`; `tools/check_job_types.py`, `tools/trace.py`, `tools/check.sh`). Ricerca di testo normativo: `grep -rn "C-09\|ADR-10\|asinh\|M3\.k\|G-NOISE-NL\|bilanciamento\|gamut" docs/contracts docs/decisions` dà solo ADR-09.b righe 11, 41, 65, 132; ADR-17.b righe 109, 230, 285-290, 303, 376, 406, 408; ADR-03.b righe 301 e 490; `docs/decisions/README.md` riga 24. C-09 e ADR-10 non esistono in `docs/contracts/`.
 
-Tutte si decidono in K0. Blocco degli emendamenti di K0 (il loro esito entra nel testo emendato): L2, L4, L5, L6 (parte del riferimento: deviazione da ADR-09.b riga 132 se R-B; l'emendamento di ADR-07.a riga 14 è deciso, punto 42, ed è di K2a), L9, L10 (decisa insieme a L12 di M3.l, punto 62 f), L12 e L17 (se B). Blocco di K1: L14, L18. Blocco di K2b: L1, L2, L3, L4, L5, L6, L7, L8, L10, L11, L15, L17, L18, L19 (stesso elenco del piano, §6 K2b). K2a (adozione di CORE-MATH) e KM (campo del piano di memoria, punto 63 b) non hanno lacune. Blocco di K5: L13, L16.
+Decise tutte prima di K0 (punto 78). Recepite dagli emendamenti di K0: L2, L3 (ADR-06 «Stop»), L4, L5, L6 (riferimento R-B: deviazione da ADR-09.b riga C-09), L9, L10 (esiti e protocollo, per il dominio di `Δ_max` in ADR-17.b §b.12), L12, L13 (perimetro di ADR-06 «Estensione M3.k»), L16; da K1: L14, L18; da K2b: L1, L2, L3, L4, L5, L6, L7, L8, L10, L11, L13 (C-09 campo 8), L15, L17, L18, L19; da K5: L13, L16. K2a (adozione di CORE-MATH, punti 42 e 103) e KM (campo del piano di memoria, firma al punto 78) non hanno lacune.
 
 ---
 
@@ -27,6 +27,8 @@ Tutte si decidono in K0. Blocco degli emendamenti di K0 (il loro esito entra nel
 
 **Raccomandazione: A.** Monotonia garantita per costruzione, derivata continua (meno pixel fuori regime), formula pubblica elementare. Le tre trasformazioni (livelli, curva, asinh) non sono metodi alternativi dello stesso stimando: la regola di ADR-09.b §b.1 non è violata, e K2 lo scrive.
 
+**Esito: DECISA: A**, coordinatore, punto 78. Livelli affini `y = (x − b)/(w − b)` con `b < w` e politica del fuori intervallo di L3; curva monotona per canale a cubiche di Hermite con le pendenze di Fritsch e Carlson, una curva per canale o la stessa su tutti, dichiarato; nessun asinh per canale come operatore (le opzioni B, C e D sono superate). Testo: C-09 campi 1, 3, 6 (K2b), con la frase che le tre trasformazioni non sono metodi alternativi dello stesso stimando (ADR-09.b §b.1). Unità: K6 (operatori), K4b (oracle); test T-M3K-C09-05, T-M3K-C09-08.
+
 ---
 
 ## L2. Linearità, unità, grandezza conservata e portata dell'uscita
@@ -42,14 +44,17 @@ Tutte si decidono in K0. Blocco degli emendamenti di K0 (il loro esito entra nel
 - Bozza di M3.g, L2: grandezza conservata `flux` o `surface_brightness` dichiarata nell'immagine o nel report.
 
 **Opzioni.**
-- A. Linearità funzione dei soli parametri, mai dei dati: bilanciamento → `linear`; livelli con politica `keep` (nessun clipping) → `linear` con offset e scala registrati; livelli con clipping, curva e asinh con `k > 0` → `nonlinear`; asinh con `k = 0` → `linear` (affine se `s ≠ 0` o `a ≠ 1`), portata invariata per ogni `s` e `a` (Jacobiano diagonale), e con `s = 0`, `a = 1` uscita bit-identica; gamut → `nonlinear` per ogni politica. Portata e blocco: Jacobiano diagonale (bilanciamento, livelli, curva, asinh su `mono`, asinh con `k = 0`, gamut `clip_per_channel`) → portata invariata, blocco come per la curva per canale (ADR-17.b §b.4) e mai su `mono`; Jacobiano non diagonale (asinh `rgb` con `k > 0`, gamut `scale_common`) → `marginal` e blocco presente. Unità: bilanciamento invariata; livelli, curva e asinh `dimensionless`. Grandezza conservata: resta col bilanciamento (scala dichiarata per canale), decade con ogni operatore che cambia unità.
+- A. Linearità funzione del tipo, dei parametri e della linearità dichiarata dell'ingresso, mai dei dati (nessun operatore rende `linear` un ingresso `nonlinear`; gli esiti sotto valgono su ingresso `linear`): bilanciamento → `linear`; livelli con politica `keep` (nessun clipping) → `linear` con offset e scala registrati; livelli con clipping, curva e asinh con `k > 0` → `nonlinear`; asinh con `k = 0` → `linear` (affine se `s ≠ 0` o `a ≠ 1`), portata invariata per ogni `s` e `a` (Jacobiano diagonale), e con `s = 0`, `a = 1` uscita bit-identica; gamut → `nonlinear` per ogni politica. Portata e blocco: Jacobiano diagonale (bilanciamento, livelli, curva, asinh su `mono`, asinh con `k = 0`, gamut `clip_per_channel`) → portata invariata, blocco come per la curva per canale (ADR-17.b §b.4) e mai su `mono`; Jacobiano non diagonale (asinh `rgb` con `k > 0`, gamut `scale_common`) → `marginal` e blocco presente. Unità: bilanciamento invariata; livelli, curva e asinh `dimensionless`. Grandezza conservata: resta col bilanciamento (scala dichiarata per canale), decade con ogni operatore che cambia unità.
 - B. Ogni operatore di M3.k produce `nonlinear`. Semplice, ma falso per `k = 0` e per i livelli affini, e blocca a valle gli operatori che richiedono un antenato lineare senza motivo.
 - C. Linearità decisa dai dati (`nonlinear` solo se un pixel è stato clippato): lo stato dipenderebbe dai valori, la chiave del nodo no.
 
 **Raccomandazione: A.** Dichiarativa, verificabile in B (T-M3K-C09-02, T-M3K-INV-01), coerente con «`k = 0` identità». Emendamento di ADR-17.b §b.7 in K0: portata invariata e nessun blocco nuovo per ogni Jacobiano diagonale (asinh con `k = 0` per ogni `s` e `a`, asinh su `mono`, gamut `clip_per_channel`); `marginal` e blocco solo per `rgb` con Jacobiano non diagonale.
 
 
-**Blocca altre slice.** I3 di M3.i, J6b di M3.j, DN4 di M3.l, X9 di M3.n. Da decidere prima di K0 (emendamento di ADR-17.b §b.7) e di quelle unità.
+**Blocca altre slice.** I3 di M3.i, J6b di M3.j, DN4 di M3.l, X9 di M3.n. Deciso al punto 78 (esito sotto).
+
+**Esito: DECISA: A**, coordinatore, punto 78 (le opzioni B e C sono superate). Precisazioni del punto 78: la regola «linearità e portata d'uscita = f(tipo, parametri)» la verifica la suite di conformità dalla voce del registro (punto 72 a), non `operator_output_invariants_hold`; la grandezza conservata che decade è un campo assente dichiarato (punto 76, L2); X9 di M3.n si allinea (livelli `keep` e asinh con `k = 0` sono `linear` su ingresso `linear`). Precisazione di K0 (scelta 11): la linearità dell'uscita è funzione del tipo, dei parametri e della linearità dichiarata dell'ingresso, mai dei dati; nessun operatore rende `linear` un ingresso `nonlinear`, quindi i livelli `keep` su ingresso `nonlinear` danno `nonlinear` (le righe `post_balance` e `post_asinh` ammettono solo `linear`, le righe `post_levels`, `post_curve` e `post_gamut` anche `nonlinear`); l'allineamento di X9 di M3.n con questa precisazione è una richiesta ad altre slice. Testo: ADR-17.b §b.7 «Operatori di M3.k» e §b.8, ADR-03.b §b.14 «Regole delle righe di M3.k» (K0); C-09 campo 2 (K2b). Unità: K5 (voci e ammissione), K6, K7, K8, K11 (proprietà nella voce del registro); test T-M3K-C09-02, T-M3K-INV-01, T-M3K-JOB-01, T-M3K-OPS-01 (livelli `keep` su ingresso `nonlinear`).
+
 ---
 
 ## L3. Negativi e fuori intervallo
@@ -70,6 +75,8 @@ Tutte si decidono in K0. Blocco degli emendamenti di K0 (il loro esito entra nel
 - C. Solo `real_domain`.
 
 **Raccomandazione: A.** Copre le tre politiche del testo (lo shift come parametro, il rifiuto come stop) e l'intervallo dell'asinh chiesto da C-09 campi 2 e 6, senza toccare la base. Il mascheramento resta disponibile in M3.j con una maschera fotografica, che non è invalidità (ADR-03.b §b.7).
+
+**Esito: DECISA: A**, coordinatore, punto 78 (le opzioni B e C sono superate). Precisazione del punto 78: il rifiuto che dipende dai dati arriva dopo la lettura dei campioni e prima della pubblicazione; con la residenza a blocchi lo staging, già scritto, si scarta e nessun artefatto si pubblica. «Prima di ogni scrittura» nei fatti sopra e in `plans/M3k.md` §7 (riga «Errore») si legge così. Testo: C-09 campi 2, 6, 10 (K2b); ADR-06 «Estensione M3.k», «Stop» (K0). Unità: K6, K7, K11; test T-M3K-C09-06, T-M3K-C09-07.
 
 ---
 
@@ -92,6 +99,8 @@ Tutte si decidono in K0. Blocco degli emendamenti di K0 (il loro esito entra nel
 
 **Raccomandazione: A, con il lato basso clippato e contato.** Jacobiano, portata, bit e ammissione sono dichiarati per politica (`scale_common` è un mescolamento), con la regola per le componenti negative e quella dei punti di massimo ex aequo. Il gate lo nomina e la fixture lo richiede; tenerlo separato rende verificabile «rapporti conservati pre-gamut» (la misura si fa sull'uscita dell'asinh) e lascia a M3.s solo la quantizzazione. C mescolerebbe due stadi della tabella di §10.10.1.
 
+**Esito: DECISA: A**, coordinatore, punto 78 (le opzioni B e C sono superate). Precisazione del punto 78: il lato basso è una politica dichiarata senza default, `clip_low` (componente a 0, contata e segnata nella mappa) oppure `reject` (stop col conteggio); l'«In alternativa `reject`» dell'opzione diventa la seconda politica, non un'alternativa citata. Testo: ADR-17.b §b.7 e §b.8 (K0: Jacobiano per politica, portata, blocco, regola dei massimi ex aequo e di `m = 1`, lato basso); ADR-10 parte colore (K1: stadio di visualizzazione registrato); C-09 campi 1 e 7 (K2b). Unità: K5 (ammissione `var.channel_covariance_absent` per `scale_common`), K8; test T-M3K-C09-07, T-M3K-COL-01, T-M3K-INV-01, T-M3C-VAR-11.
+
 ---
 
 ## L5. Segnalazione del clipping e varianza dei pixel clippati
@@ -112,12 +121,15 @@ Tutte si decidono in K0. Blocco degli emendamenti di K0 (il loro esito entra nel
 **Raccomandazione: A.** Segnala per pixel senza toccare la base e senza falsare la varianza: la marcatura fuori regime impedisce l'uso ingenuo del valore 0.
 
 
-**Blocca altre slice.** DN6 di M3.l (maschera di esclusione), R7 di M3.r. Da decidere prima di K0 (ADR-06, `clip_map`) e di quelle unità.
+**Blocca altre slice.** DN6 di M3.l (maschera di esclusione), R7 di M3.r. Deciso al punto 78 (esito sotto).
+
+**Esito: DECISA: A**, coordinatore, punto 78, per contatori, varianza 0 e marcatura fuori regime; il formato della mappa cambia rispetto all'opzione: `clip_map` è un FITS f32 con i piani dell'immagine, `BUNIT = 'dimensionless'`, valori 0, 1, 2, senza `INVALID` né `VARIANCE`, scritto e letto col confine FITS esistente con il controllo dei valori ammessi (come le maschere del punto 55 b), versione nei parametri e nella provenance del nodo; niente scrittore dedicato e niente formato in `input_formats()` (`BITPIX = 8` e lo scrittore dedicato dell'opzione A sono superati: lo scrittore a flusso accetta solo float). Le opzioni B e C sono superate. Testo: ADR-06 «Estensione M3.k», «Artefatto `clip_map`» e memoria della mappa, ADR-17.b §b.7 (pixel clippati) (K0); C-09 campo 7 (K2b). Unità: K6 e K8 (mappa in memoria e contatori), K9 (marcatura fuori regime), K11 (scrittura e funzione di validazione, stop `post.clip_map`); test T-M3K-C09-07, T-M3K-NNL-02, T-M3K-JOB-01, T-M3K-MEM-01.
+
 ---
 
 ## L6. Valutazione diretta o LUT; bound in ulp di `asinh`; compatibilità con ADR-07.a; riferimento indipendente
 
-**Deciso dal coordinatore, punto 42** (valutazione, fonte del bound, ADR-07.a): A1 per `asinh`, `exp`, `sinh`, `asin` di CORE-MATH in `third_party/core-math/` a un commit fissato, con attribuzione MIT, compilati coi flag del progetto; K2a porta i test di risultato identico con FMA hardware e con `fma()` software (T-M3K-CMA-01) e di ambiente FP invariato senza stop `cpu.fp_mode` (T-M3K-CMA-02); audit `tmp/audit-core-math.md` del checkout principale portato in `docs/decisions/M3k-core-math.md` da K2a; `pow` e `atan2` non si adottano. I fatti sotto «da verificare sul sorgente» (1)-(3) sono chiusi dall'audit; (4) lo chiude T-M3K-CMA-01. **Resta aperto** solo il riferimento indipendente (R-A o R-B), prima di K0 e di K2b.
+**Deciso dal coordinatore, punto 42** (valutazione, fonte del bound, ADR-07.a): A1 per `asinh`, `exp`, `sinh`, `asin` di CORE-MATH in `third_party/core-math/` a un commit fissato, con attribuzione MIT, compilati coi flag del progetto; K2a porta i test di risultato identico con FMA hardware e con `fma()` software (T-M3K-CMA-01) e di ambiente FP invariato senza stop `cpu.fp_mode` (T-M3K-CMA-02); audit portato in `docs/decisions/M3k-core-math.md` da K2a; `pow` e `atan2` non si adottano. I fatti sotto «da verificare sul sorgente» (1)-(3) sono chiusi dall'audit; (4) lo chiude T-M3K-CMA-01. Il riferimento indipendente (R-A o R-B) è deciso al punto 78: R-B (esito sotto).
 
 **Domanda.** Gli operatori valutano la funzione per pixel o con una LUT? Da quale fonte viene il bound in ulp di `asinh` che la regola I richiede, compatibile con ADR-07.a? Con quale riferimento indipendente, con bound proprio, si verifica?
 
@@ -143,13 +155,15 @@ Tutte si decidono in K0. Blocco degli emendamenti di K0 (il loro esito entra nel
 
 **Raccomandazione: A1 se l'audit del sorgente conferma la licenza MIT nel file e un ramo senza `fma` compilabile coi flag di ADR-07.a; altrimenti E. Riferimento R-A, R-B se il bound non basta. Da decidere prima dell'unità del contratto (K2b) e, se A1 o R-B, prima degli emendamenti di K0.** A1 dà `k_ulp = 0,5` per costruzione con una licenza certa e gratuita anche per uso commerciale, ma richiede l'emendamento di ADR-07.a riga 14 («nessuna libreria nuova») e l'audit su `fma`; E dà un bound dimostrato senza toccare ADR-07.a, al costo di una funzione numerica scritta da Opus; B è esclusa perché lega il bound alla glibc installata. Nessuna è un fallback a runtime: è una scelta di contratto fatta prima della misura.
 
+**Esito: DECISA: A1 e R-B**, coordinatore, punti 42 e 78. Valutazione diretta per pixel, nessuna LUT nel core; funzioni binary64 di CORE-MATH in `third_party/core-math/` (punto 42; insieme del punto 103: `asinh`, `exp`, `sinh`, `asin`, `log1p` adottate, `log`, `sin`, `cos` se passano l'audit); riferimento indipendente R-B in `__float128`, con sole operazioni di base, la radice con Newton e bound derivato, nessuna libreria nemmeno nei test (punto 28). La condizione «R-B se il bound di R-A non basta» è superata: il bound del riferimento si deriva in K4b, dopo K0, dove va dichiarata la deviazione. Le opzioni A2, E, B, C, D, R-A e R-C sono superate. Testo: ADR-09.b §b.4, riga C-09, deviazione dichiarata insieme a quella dell'oracle del bilanciamento (K0); C-09 campo 6 con `k_ulp = 0,5` (K2b); emendamento di ADR-07.a righe 14 e 60 con la `fma` esplicita ammessa nelle sole funzioni di `third_party/core-math/` (K2a, punto 78). Unità: K2a, K4b, K7; test T-M3K-CMA-01, T-M3K-CMA-02, T-M3K-C09-01, T-M3K-C09-09.
+
 ---
 
 ## L7. `k` piccolo e grande
 
 **Domanda.** Con quale formulazione, quali soglie e quali limiti di `k` e dell'intervallo si valutano `g` e `g'` senza traboccare e senza cancellazione?
 
-**Fatti.** (derivazioni verificate con `python3 -S`, decimal a 80 cifre, `tmp/m3k-num/num.py` e `kmax.py`)
+**Fatti.** (derivazioni con `python3 -S` in decimal a 80 cifre, da riprodurre e controllare nello script dei conti di C-09, K2b)
 - C-09 campo 6: «`k` nullo, negativo, molto piccolo o molto grande sono casi separati»; campo 10: «per `k` piccolo un'approssimazione dell'identità è ammessa soltanto con algoritmo versionato e limite d'errore dimostrato sul dominio dichiarato, mai come switch arbitrario o sostituzione dopo errore».
 - §10.10.1 riga 1530: «in pratica si sceglie un `k` minimo e si usa la formula esatta o l'identità, non una divisione per zero».
 - Con `h(x) = asinh(x)/x`, `h(0) = 1`, e `x = kI`: `g(I) = h(x)/h(k)` e `g'(I) = k·h'(x)/h(k)`. La forma `g'(I) = (k²/asinh k)·h'(kI)` ha l'intermedio `k²`, che trabocca per `k > 1,34·10¹⁵⁴` (`(1,34·10¹⁵⁴)² = 1,796·10³⁰⁸`, appena sotto `DBL_MAX = 1,798·10³⁰⁸`).
@@ -167,6 +181,8 @@ Tutte si decidono in K0. Blocco degli emendamenti di K0 (il loro esito entra nel
 - C. Forma chiusa ovunque anche per `h'`: errore relativo `1,26·10⁷·u ≈ 1,4·10⁻⁹` già a `x = 2⁻¹⁰`, illimitato per `x → 0`.
 
 **Raccomandazione: A.** Senza `k²` nella formula, senza un regime separato per `k` piccolo (non serve con `h(k)` in forma chiusa), con `x_s = 0,5` scelto perché entrambi i regimi di `h'` restino dell'ordine di `10²·u`, e con `k_max` e `U_max` derivati da tutti gli intermedi di valore e Jacobiano.
+
+**Esito: DECISA: A**, coordinatore, punto 78 (le opzioni A', B e C sono superate). Precisazione del punto 78: `k_min` lo deriva K2b dagli intermedi di `g'` e del Jacobiano (`k·h'(x)`, `u_c·g'(I)·w_d`; per `kI` piccolo `g' ≈ −k²I/3`), non dal solo `x = k·I`, con una soglia dichiarata `I_floor` sotto cui un pixel può essere `result_nonfinite`, contato nel report; `k_min` resta un limite di parametro (stop `post.param.k`, 0 calcoli). Testo: C-09 campo 6 (K2b). Unità: K7, K4b; test T-M3K-C09-01, T-M3K-C09-03.
 
 ---
 
@@ -190,6 +206,9 @@ Tutte si decidono in K0. Blocco degli emendamenti di K0 (il loro esito entra nel
 
 
 **C2 chiusa** (deciso dal coordinatore, punto 62 c): sorgente dei fattori = `factors_source` con valori `declared` | `color_node`, come L8 A e L7 di M3.q già scrivono; non blocca più K2b né Q9b, Q12 di M3.q.
+
+**Esito: DECISA: A**, coordinatore, punto 78 (le opzioni B e C sono superate; C2 chiusa al punto 62 c). Precisazione del punto 78: simboli distinti in C-09 per lo shift dell'asinh e per i fattori del bilanciamento; K0 fissa `o_c` per lo shift e lascia `s_c` ai fattori (ADR-17.b §b.7 li usa già così; dove `plans/M3k.md` scrive `s_c` per lo shift dell'asinh vale `o_c`). Testo: C-09 campi 1 e 2 (K2b). Unità: K5, K6, K7; test T-M3K-C09-03, T-M3K-C09-09, T-M3K-LUM-01.
+
 ---
 
 ## L9. Righe della tabella delle operazioni
@@ -210,7 +229,9 @@ Tutte si decidono in K0. Blocco degli emendamenti di K0 (il loro esito entra nel
 - B. Solo uscite dei nodi del prodotto (niente import): esclude il caso d'uso «stack fatto altrove» che F-IO-10 abilita.
 - C. Asinh anche su `nonlinear`: i rapporti di riferimento non sarebbero quelli di §10.10.1.
 
-**Raccomandazione: A.** Una riga per operatore, nessun valore di fase nuovo, nessun cambio delle righe esistenti (T-M2R1-05 e T-M3A-TYP-18 invariati), `process_state` invariato. Il gamut accetta anche `linear`, perché il cubo del display ha senso anche su un dato normalizzato con `k = 0` e la linearità d'uscita resta funzione dei soli parametri; il layout si controlla nella ricetta.
+**Raccomandazione: A.** Una riga per operatore, nessun valore di fase nuovo, nessun cambio delle righe esistenti (T-M2R1-05 e T-M3A-TYP-18 invariati), `process_state` invariato. Il gamut accetta anche `linear`, perché il cubo del display ha senso anche su un dato normalizzato con `k = 0` e la linearità d'uscita resta funzione del tipo e dei parametri (su ingresso `nonlinear` l'uscita resta `nonlinear`, L2); il layout si controlla nella ricetta.
+
+**Esito: DECISA: A**, coordinatore, punto 78 (le opzioni B e C sono superate). Testo: ADR-03.b §b.14, righe `post_balance`, `post_levels`, `post_curve`, `post_asinh`, `post_gamut` e «Regole delle righe di M3.k» (K0). Unità: K5 (`operations.*` dopo H3 e prima di J9a/J11, I3, DN4: punti 55 c e 65 a); test T-M3K-OPS-01, con T-M2R1-05 e T-M3A-TYP-18 rieseguiti.
 
 ---
 
@@ -228,7 +249,7 @@ Tutte si decidono in K0. Blocco degli emendamenti di K0 (il loro esito entra nel
 - ADR-17.b §b.7 ultimo punto: «C-09 lo misura con soglia fissata prima della misura»; ADR-09.b §b.3 ammette la classe C solo per una grandezza non richiesta da un gate, e G-NOISE-NL è nel gate di M3.k.
 
 **Opzioni.**
-- A. Funzione esportata di M3.k, chiamata dal preflight del consumatore. Metodo nei parametri del nodo di ogni operatore di M3.k (`jacobian_first_order`), mai scelto dopo. Antenato lineare: l'immagine più vicina a monte con un esito di G-NOISE-L nel DAG, separata dall'immagine solo da operatori di M3.k lineari (bilanciamento, livelli `keep`, asinh con `k = 0`: varianza propagata in modo esatto, quindi l'esito di coerenza resta valido). Esito di G-NOISE-L letto come artefatto, mai ricalcolato: per la pila dal nodo `stack.stars` di M3.h (H7c, H7d, H9s), con la maschera delle sorgenti della detection della pila; per un light calibrato `independent` dal nodo delle stelle di M3.e (E9 compone, E10 è il job; sorgenti da E6); statistica e distribuzione nulla sono quelle di C-04 (E0b) e della funzione pura E5 — deciso dal coordinatore, punti 7, 23, 27 e 31. Esiti: `jacobian_valid` (ogni passo non lineare fra l'antenato lineare e l'immagine, gamut compreso, è un operatore del prodotto con Jacobiano, varianza presente con portata nota, G-NOISE-L `consistent` sull'antenato, frazione fuori regime nulla); `jacobian_regime_limited` (come sopra, con pixel fuori regime: resto del secondo ordine sul dominio `|δ_c| ≤ 7σ_c` oltre la soglia di C-09, punti non derivabili e pixel clippati entro `7σ`; mappa, frazione e resto dichiarato `R₇` per pixel); `transform_unknown` (non lineare importato); `not_evaluable` con motivo (varianza assente, portata ignota, esito di G-NOISE-L assente, `not_evaluable` — anche su `marginal` prima di H7c/H9s — o non `consistent`). Un solo dominio, `±7σ`: è la segnalazione del prodotto (costante del contratto C-09, indipendente dalla dimensione di qualsiasi test, uguale al minimo di ADR-17.b §b.12) ed è anche il criterio di T-M3K-NNL-03, che confronta l'errore misurato con lo stesso `R₇`. Il `t ≥ 7` di K3 è solo il dominio di `Δ_max` di MC-lin per T-M3C-VAR-09, non un resto dichiarato dal prodotto. T-M3K-NNL-03 è di classe S (Monte Carlo con verità nota, ADR-09.b §b.3): dentro il dominio una violazione `|e(δ)| > R₇ + τ_E` (`e(δ) = f(x+δ) − f(x) − J_p δ`, `τ_E` bound E della sua valutazione) è impossibile se `R₇` è un maggiorante corretto (resto di Lagrange; nei punti non derivabili `|f'₊ − f'₋|·|δ|`); fuori ha probabilità ≤ `C·2Q(7)` per prova, quindi il numero di violazioni è binomiale con probabilità nota, il criterio è `V = 0` e il falso rifiuto è ≤ `N·C·2Q(7)`. Protocollo preregistrato in K3: `α = 10⁻³`, Bonferroni su `m = 2` gruppi, `K = 4000`; gruppo A (punti non derivabili, `P = 32`, `N = 128 000`, falso rifiuto ≤ `3,34·10⁻⁷`, mancato rifiuto ≤ `1,6·10⁻¹³` contro un resto dichiarato metà del vero); gruppo B (punti lisci di curvatura forte, `rgb`, `P = 64`, `N = 256 000`, falso rifiuto ≤ `2,0·10⁻⁶`, controllo di coerenza senza potenza, accanto alla prova E di T-M3K-NNL-02); seme a 64 bit nel protocollo; conti in `tmp/m3k-num/nnl03.py` (`python3 -S`, frazioni). Così §b.7 («soglia fissata prima della misura») è applicata alla lettera, senza emendamento. Il modello empirico per `transform_unknown` è di M3.l (C-12), che decide fra stima empirica e astensione.
+- A. Funzione esportata di M3.k, chiamata dal preflight del consumatore. Metodo nei parametri del nodo di ogni operatore di M3.k (`jacobian_first_order`), mai scelto dopo. Antenato lineare: l'immagine più vicina a monte con un esito di G-NOISE-L nel DAG, separata dall'immagine solo da operatori di M3.k lineari (bilanciamento, livelli `keep` su ingresso `linear`, asinh con `k = 0`: varianza propagata in modo esatto, quindi l'esito di coerenza resta valido). Esito di G-NOISE-L letto come artefatto, mai ricalcolato: per la pila dal nodo `stack.stars` di M3.h (H7c, H7d, H9s), con la maschera delle sorgenti della detection della pila; per un light calibrato `independent` dal nodo delle stelle di M3.e (E9 compone, E10 è il job; sorgenti da E6); statistica e distribuzione nulla sono quelle di C-04 (E0b) e della funzione pura E5 — deciso dal coordinatore, punti 7, 23, 27 e 31. Esiti: `jacobian_valid` (ogni passo non lineare fra l'antenato lineare e l'immagine, gamut compreso, è un operatore del prodotto con Jacobiano, varianza presente con portata nota, G-NOISE-L `consistent` sull'antenato, frazione fuori regime nulla); `jacobian_regime_limited` (come sopra, con pixel fuori regime: resto del secondo ordine sul dominio `|δ_c| ≤ 7σ_c` oltre la soglia di C-09, punti non derivabili e pixel clippati entro `7σ`; mappa, frazione e resto dichiarato `R₇` per pixel); `transform_unknown` (non lineare importato); `not_evaluable` con motivo (varianza assente, portata ignota, esito di G-NOISE-L assente, `not_evaluable` — anche su `marginal` prima di H7c/H9s — o non `consistent`). Un solo dominio, `±7σ`: è la segnalazione del prodotto (costante del contratto C-09, indipendente dalla dimensione di qualsiasi test, uguale al minimo di ADR-17.b §b.12) ed è anche il criterio di T-M3K-NNL-03, che confronta l'errore misurato con lo stesso `R₇`. Il `t ≥ 7` di K3 è solo il dominio di `Δ_max` di MC-lin per T-M3C-VAR-09, non un resto dichiarato dal prodotto. T-M3K-NNL-03 è di classe S (Monte Carlo con verità nota, ADR-09.b §b.3): dentro il dominio una violazione `|e(δ)| > R₇ + τ_E` (`e(δ) = f(x+δ) − f(x) − J_p δ`, `τ_E` bound E della sua valutazione) è impossibile se `R₇` è un maggiorante corretto (resto di Lagrange; nei punti non derivabili `|f'₊ − f'₋|·|δ|`); fuori ha probabilità ≤ `C·2Q(7)` per prova, quindi il numero di violazioni è binomiale con probabilità nota, il criterio è `V = 0` e il falso rifiuto è ≤ `N·C·2Q(7)`. Protocollo preregistrato in K3: `α = 10⁻³`, Bonferroni su `m = 2` gruppi, `K = 4000`; gruppo A (punti non derivabili, `P = 32`, `N = 128 000`, falso rifiuto ≤ `3,35·10⁻⁷`, mancato rifiuto ≤ `1,6·10⁻¹³` contro un resto dichiarato metà del vero); gruppo B (punti lisci di curvatura forte, `rgb`, `P = 64`, `N = 256 000`, falso rifiuto ≤ `2,01·10⁻⁶`, controllo di coerenza senza potenza, accanto alla prova E di T-M3K-NNL-02); seme a 64 bit nel protocollo; conti riprodotti da `python3 -S tools/m3k_conti.py`. Così §b.7 («soglia fissata prima della misura») è applicata alla lettera, senza emendamento. Il modello empirico per `transform_unknown` è di M3.l (C-12), che decide fra stima empirica e astensione.
 - B. G-NOISE-NL come solo controllo binario «trasformazione nota sì o no».
 - C. M3.k implementa anche il modello empirico.
 
@@ -236,6 +257,9 @@ Tutte si decidono in K0. Blocco degli emendamenti di K0 (il loro esito entra nel
 
 
 **Blocca altre slice.** DN4b e DN6 di M3.l, R8 di M3.r. Deciso dal coordinatore (punto 62 f): L10 e L12 di M3.l si decidono insieme, prima di K0, e la ricerca dell'antenato con esito di G-NOISE-L ha una sola implementazione, la stessa per K9 e per DN4b. Esiti con i nomi di L10 già adottati da M3.l.
+
+**Esito: DECISA: A**, coordinatore, punto 78, per metodo (`jacobian_first_order` nei parametri del nodo), esiti, dominio `±7σ`, classe S e protocollo di T-M3K-NNL-03; la regola dell'antenato cambia, decisa insieme a L12 di M3.l (punto 62 f): (1) l'esito di G-NOISE-L è un ingresso dichiarato del consumatore, ruolo `noise_check` con la chiave del nodo senza default, letto col formato `json` di E4j come O9 di M3.o, mai ricalcolato; (2) una sola funzione pura di M3.k (OK4, K9), chiamata da DN4b di M3.l e da R8 di M3.r, verifica che l'immagine dell'esito si raggiunga lungo il ruolo immagine solo attraverso operatori di M3.k o trasparenti, altrimenti `not_evaluable` col nodo nel motivo; (3) i trasparenti sono un elenco chiuso in C-09: in K9 le uscite lineari di M3.k (bilanciamento, livelli `keep` su ingresso `linear`, asinh con `k = 0`; un'uscita `nonlinear` non è trasparente, L2); lo estende solo il contratto della slice proprietaria, col criterio della propagazione lineare esatta, e I0 di M3.i decide se il fondo vi entra; (4) su `rgb` serve `consistent` su ogni piano. La ricerca «nel DAG» dell'opzione A e le opzioni B e C sono superate. L12 di M3.l = A, con l'esito sempre letto come artefatto tramite questa funzione anche su `independent`: DN4b non chiama E5; ruolo `noise_check` nella voce di DN10. Valori del protocollo, maggioranti arrotondati per eccesso (minoranti per difetto), ricalcolati da `tools/m3k_conti.py` con le disuguaglianze di Mills: `Q(7) ≤ 1,305·10⁻¹²`; gruppo A `N = 128 000`, falso rifiuto ≤ `3,35·10⁻⁷`, `Q(3,5) ≥ 2,305·10⁻⁴`, mancato rifiuto ≤ `1,6·10⁻¹³`, potenza già con `N ≥ 59 932`, cioè `P ≥ 15`; gruppo B `N = 256 000`, falso rifiuto ≤ `2,01·10⁻⁶`. Il `t` di MC-lin per T-M3C-VAR-09 è in ADR-17.b §b.12 (emendamento di K0). Testo: sezione G-NOISE-NL di C-09 (K2b); protocollo di K3. Unità: K9, K13; test T-M3K-NNL-01, T-M3K-NNL-02, T-M3K-NNL-03, T-M3K-ROW-01.
+
 ---
 
 ## L11. Parametri ricavati dai dati
@@ -256,7 +280,10 @@ Tutte si decidono in K0. Blocco degli emendamenti di K0 (il loro esito entra nel
 **Raccomandazione: A.** Riproducibile, coerente con M3.b; la proposta sta in K5 come funzione pura senza job, verificata da T-M3K-HST-01 (percentili esatti di un istogramma sintetico, pixel invalidi esclusi) e mappata su F-POST-02.a. Se il coordinatore la considera non richiesta dal registro, C è accettabile: allora il rinvio a M3.r (Advisor, F-ANA-01.a) è registrato in §14 del piano e F-POST-02.a resta coperto dai livelli con black e white point dichiarati.
 
 
-**Blocca altre slice.** N9 di M3.n (D5: serve A o C), R15 di M3.r (template congelabili). Da decidere prima di K2b e di quelle unità.
+**Blocca altre slice.** N9 di M3.n (D5: serve A o C), R15 di M3.r (template congelabili). Deciso al punto 78 (esito sotto).
+
+**Esito: DECISA: A**, coordinatore, punto 78 (le opzioni B e C sono superate). Funzione di proposta pura in K5, esito scritto nella ricetta, nodo con soli parametri dichiarati, approssimazione «parametri costanti» nel report; soddisfa D5 di M3.n e i template congelabili di R15 di M3.r. Testo: C-09 campo 1 (K2b). Unità: K5, K10; test T-M3K-HST-01, T-M3K-RPT-01.
+
 ---
 
 ## L12. Granularità di nodi e job; residenza
@@ -277,7 +304,10 @@ Tutte si decidono in K0. Blocco degli emendamenti di K0 (il loro esito entra nel
 **Raccomandazione: A.** Invalidazione selettiva vera, conformità per operatore, nessun cambio di confine.
 
 
-**Blocca altre slice.** Q9b di M3.q (job del bilanciamento, K11), R15 di M3.r (elenco dei tipi per `operator_id`). Da decidere prima di K0 (ADR-06) e di quelle unità.
+**Blocca altre slice.** Q9b di M3.q (job del bilanciamento, K11), R15 di M3.r (elenco dei tipi per `operator_id`). Deciso al punto 78 (esito sotto).
+
+**Esito: DECISA: A**, coordinatore, punto 78, con la residenza a blocchi senza alone non condizionata: usa le letture a blocchi di `CHANCOV` (D5 di M3.d) e di `COVERAGE` (G10 di M3.g), che arrivano prima del Gate M3.h; se non consegnano resta aperto il loro gate, M3.k non ripiega sulla sola residenza intera (le opzioni B e C sono superate). Testo: ADR-06 «Estensione M3.k» (K0). Unità: K5 (identificativi dei nodi), K11 (voci del registro, scheletro del job, campo di KM); test T-M3K-JOB-01, T-M3K-MEM-01, T-M3K-DET-01, T-M3K-PRJ-01.
+
 ---
 
 ## L13. Percorsi SIMD con funzioni trascendenti
@@ -293,8 +323,11 @@ Tutte si decidono in K0. Blocco degli emendamenti di K0 (il loro esito entra nel
 - A. Due percorsi: aritmetica vettorizzata su 4 corsie f64, `asinh` (e la libreria di L6) chiamata per corsia: bit-identità fra i percorsi, tolleranza 0, campo `simd` nella ricetta come per calibrazione e master.
 - B. Solo `cpu_scalar`: richiede di dire che cosa fa `simd = avx2` (codice di stop nuovo) e `auto` (risolve a scalare anche con AVX2, contro la tabella di ADR-07.a): emendamento di ADR-07.a.
 - C. Funzione `asinh` vettoriale scritta dal progetto: bound nuovo da derivare per il percorso AVX2.
+- D. Campo `simd` obbligatorio nella ricetta con codice scalare comune ai due percorsi di ADR-07.a: `auto` risolve come la tabella di ADR-07.a, il percorso risolto va in `backend` e nella provenance, il kernel è lo stesso; `asinh` di CORE-MATH chiamata per pixel; verifica con `ASTRO_TEST_SIMD=avx2` sulle stesse attese. È la regola delle altre slice di M3 (punti 71, 75, 76).
 
 **Raccomandazione: A.** Nessun emendamento di ADR-07.a per i percorsi, bit-identità verificabile (T-M3K-DET-01), costo trascurabile per operatori limitati dalla memoria. La funzione chiamata per corsia è l'`asinh` di CORE-MATH (L6, deciso dal coordinatore, punto 42), con l'emendamento di ADR-07.a in K0.
+
+**Esito: DECISA: D**, coordinatore, punto 78, al posto dell'opzione A, come i punti 71, 75 e 76: campo `simd` obbligatorio con codice scalare comune ai due percorsi; un kernel AVX2 vero entra con una sua unità solo se lo chiedono i benchmark di M3.s. Le opzioni A, B e C sono superate. Testo: C-09 campo 8 (K2b); perimetro di ADR-06 «Estensione M3.k» (K0). Unità: K5 (campo della ricetta), K12; test T-M3K-DET-01.
 
 ---
 
@@ -317,7 +350,10 @@ Tutte si decidono in K0. Blocco degli emendamenti di K0 (il loro esito entra nel
 **Raccomandazione: A.** Un nodo, un file, nessuna regola ripetuta.
 
 
-**Blocca altre slice.** G0b di M3.g (forma del file), Q0b di M3.q. Da decidere prima di K1, insieme a L6 di M3.g.
+**Blocca altre slice.** G0b di M3.g (forma del file), Q0b di M3.q. Deciso al punto 78 (esito sotto).
+
+**Esito: DECISA: A**, coordinatore, punto 78, senza la clausola sul file assente: K1 parte dopo G0b (punto 67 c), che ha creato `docs/contracts/ADR-10-colore-wcs.md`, e aggiunge la parte colore allo stesso file (le opzioni B e C sono superate). Unità: K1; test T-M3K-COL-01.
+
 ---
 
 ## L15. Bit di invalidità nel mescolamento dei canali
@@ -338,6 +374,8 @@ Tutte si decidono in K0. Blocco degli emendamenti di K0 (il loro esito entra nel
 
 **Raccomandazione: A.** È l'unione di ADR-03.a letta per «stesso pixel», senza eccezioni, con la coverage minima; verificabile in B (T-M3K-INV-01).
 
+**Esito: DECISA: A**, coordinatore, punto 78 (le opzioni A' e B sono superate). Testo: C-09 campo 7 (K2b). Unità: K7, K8; test T-M3K-INV-01, T-M3K-LUM-01.
+
 ---
 
 ## L16. Riconciliazione dell'ingresso con la bozza di M3.h
@@ -354,6 +392,8 @@ Tutte si decidono in K0. Blocco degli emendamenti di K0 (il loro esito entra nel
 - B. Valore di fase nuovo per la pila (`stacked`, opzione B di L9 di M3.h): le righe di L9 qui aggiungono quel valore.
 
 **Raccomandazione: A.** Nessun cambio di confine; M3.k tratta allo stesso modo una pila prodotta e una importata. Resta aperta solo la fase.
+
+**Esito: DECISA: A**, coordinatore, punto 78, con L9 di M3.h = A (punto 77): l'uscita della pila ha fase `prestacked` (riga `stack` di ADR-03.b §b.14) e M3.k tratta allo stesso modo pila prodotta e importata (l'opzione B è superata). Testo: ADR-03.b §b.14, «Regole delle righe di M3.k» (K0). Unità: K5; test T-M3K-OPS-01.
 
 ---
 
@@ -372,6 +412,8 @@ Tutte si decidono in K0. Blocco degli emendamenti di K0 (il loro esito entra nel
 - C. Copiare la portata assente: viola ADR-03.b §b.4.
 
 **Raccomandazione: A.** Nessun valore di comodo e nessun emendamento; il caso è raro (un FITS esterno con varianza e senza la keyword del progetto). Test in T-M3K-INV-01 (0 calcoli, contatore del `fault_injector`).
+
+**Esito: DECISA: A**, coordinatore, punto 78: stop prima di ogni calcolo e di ogni lettura di campioni per ogni operatore di M3.k con varianza presente e portata assente, nessun valore scritto (le opzioni B e C sono superate; ADR-17.b non si emenda). Categoria e codice dello stop: l'opzione A scrive `unsupported`, `var.scope_unknown`, ma i contratti chiusi C-03 (campo 2, riga 8) e C-04 (riga 4) usano `metadata_missing`, `var.scope_unknown_input` per la stessa condizione e M3.g `unsupported`, `variance.scope_unknown`: deciso al punto 111 (f) (lacuna N1 di K0): `metadata_missing`, `var.scope_unknown_input`, un solo nome per C-03, C-04, M3.g e M3.k; dove un contratto chiuso ne usa un altro si emenda alla prima unità che lo tocca, e M3.g (`unsupported`, `variance.scope_unknown`, `docs/decisions/M3g-lacune.md:395`) si allinea con la stessa regola. Testo: C-09 campo 2 (K2b). Unità: K5; test T-M3K-INV-01 (0 calcoli, contatore del `fault_injector`).
 
 ---
 
@@ -395,7 +437,10 @@ Tutte si decidono in K0. Blocco degli emendamenti di K0 (il loro esito entra nel
 **Raccomandazione: A.** È la direzione del coordinatore (banda come parametro dichiarato, assenza → stop tipizzato, nessun default, `FILTER` solo riportato), segue il precedente di ADR-08.b e rende verificabile la frase di F-POST-04 col minimo che P0 sa dire, senza inventare una risposta spettrale. Nessun testo dei contratti la contraddice.
 
 
-**Blocca altre slice.** Q4b e Q9b di M3.q (regola di banda). Da decidere prima di K1 e di quelle unità.
+**Blocca altre slice.** Q4b e Q9b di M3.q (regola di banda). Deciso al punto 78 (esito sotto).
+
+**Esito: DECISA: A**, coordinatore, punto 78 (le opzioni B, C e D sono superate). Testo: ADR-10 parte colore (K1: insieme `instrument_rgb`, regola delle bande dichiarate); C-09 campo 2 (K2b). Unità: K5 (parametro `input_bands` e controllo), K10 (`FILTER` riportato); test T-M3K-C09-09, T-M3K-RPT-01; bande del catalogo e banda stretta a M3.q (§14 del piano).
+
 ---
 
 ## L19. Metadati in ADU dopo un cambio di unità
@@ -414,7 +459,52 @@ Tutte si decidono in K0. Blocco degli emendamenti di K0 (il loro esito entra nel
 
 **Raccomandazione: A.** Nessun cambio di confine, nessun valore sbagliato a valle; l'informazione resta nella provenance.
 
+**Esito: DECISA: A**, coordinatore, punto 78 (le opzioni B e C sono superate). Testo: C-09 campo 2 (K2b). Unità: K6, K7, K8 (metadati dell'uscita); test T-M3K-INV-01.
+
 ---
+
+## Stop e costanti introdotti da K0
+
+Ogni costante non derivata è un tetto dichiarato con l'unità che lo conferma e il test con ID che lo verifica; ogni stop nuovo ha un test con ID. `python3 -S tools/m3k_conti.py` controlla ogni valore nel suo posto, compresi i valori di questa tabella e i numeri di K3 in `plans/M3k.md`.
+
+| Costante | Valore | Tetto di | Unità che la conferma | Test |
+|---|---|---|---|---|
+| `F_t` | 16 384 | byte dei contatori del report e degli scalari di un task | K11 | T-M3K-MEM-01 |
+| `R_rep` | 65 536 | byte del report JSON e testuale del nodo | K10, K11 | T-M3K-MEM-01 |
+| `HB_k` | 4 831 680 | byte degli header dell'immagine (cinque HDU) e di `clip_map` (un HDU) | K11 | T-M3K-MEM-01 |
+| `D` | 1 048 576 | byte del buffer di lettura dello staging nel `finalize` | K11 | T-M3K-MEM-01 |
+| `TPL` | formula di ADR-06 «Estensione M3.k» | byte del modello di header di una riga | K11 | T-M3K-MEM-01 |
+
+| Stop | Categoria | Dove | Unità | Test |
+|---|---|---|---|---|
+| `resources.planner_input` (campi `post_*`, selettori a coppie) | `invalid_input` | ADR-06 «Estensione M3.k», Ingresso | K11 | T-M3K-MEM-01 |
+| `sched.job_exceeds_budget`, `spill.quota_exceeded` (job per pixel) | `budget` | ADR-06 «Estensione M3.k», Stop | K11 | T-M3K-MEM-01 |
+| `post.clip_map` | `invalid_input` | ADR-06 «Estensione M3.k», «Artefatto `clip_map`» | K11 | T-M3K-JOB-01 |
+| `post.plane_layout` | in C-09 campo 10 | ADR-03.b §b.14, «Regole delle righe di M3.k» | K5 | T-M3K-OPS-01 |
+| `op.phase_blocked`, `op.linearity_blocked` (righe di M3.k) | `incompatible` | ADR-03.b §b.14 | K5 | T-M3K-OPS-01 |
+
+## Scelte di K0
+
+Dove il punto 78 lascia margine; ciascuna con le opzioni scartate.
+
+1. Simbolo dello shift dell'asinh: `o_c` (L8; i fattori del bilanciamento restano `s_c`). Scartati: `s_c` per entrambi, che il punto 78 vieta; `b_c`, che si confonde col black point dei livelli.
+2. Modello di memoria dei job per pixel (L12): un solo modello per i cinque tipi, nella forma del piano del debayer di «Estensione M3.d» con raggio 0, selettore `post_planes`; a blocchi il budget riduce prima il tile, poi i worker, e il minimo fattibile è il minimo su `t ∈ [1, t_a]` (`t_a` = `tile_rows` esplicito, che fissa il tile, oppure automatico di R3.1), come «Estensione M3.h» e R2.r; i digest dei blocchi dello staging (`32·T·G_o`) sono contati come in «Estensione M3.g» e «Estensione M3.h». Scartati: un modello per tipo, che ripeterebbe la stessa formula cinque volte; il minimo al solo `tile_rows` automatico, che fermerebbe un job che sta nel budget con un tile più piccolo e dichiarerebbe come minimo fattibile un valore più grande di quello vero (casi kc e kd di ADR-06).
+3. Blocco fra canali dell'uscita contato per ogni `rgb` con varianza (`K_o`), anche nel caso dell'eccezione di ADR-17.b §b.4: maggiorazione di `3·E` byte per pixel solo in quel caso. Scartato: un campo `post_out_channel_block` in più, che aggiunge casi di stop senza cambiare il minimo dei casi ordinari.
+4. Campo di KM per i tipi di M3.k: `shared_bytes` = `shared_b(t_min)`, `per_task_bytes` = `per_task_b(t_min)` e `minimum_feasible_bytes` = `B_min`, il minimo vero della residenza a blocchi (`t_min` è il tile che lo dà), uguale al valore del contesto dello stop; senza `scratch` il minimo vero è `W_min` e lo dice lo stop del job. Scartato: passare la configurazione delle risorse alla funzione, che cambierebbe la firma fissata al punto 78.
+5. `clip_map`: valore 0 sui pixel invalidi dell'immagine (l'invalidità resta nella maschera dell'immagine); con `scale_common` il valore 2 non compare (una componente scalata ha derivata non nulla e il report la conta fuori gamut); `clip_map_version` = 1; una funzione pura di validazione scritta da K11 e chiamata da ogni lettore (DN6 di M3.l, R7 di M3.r), con lo stop `invalid_input`, `post.clip_map` (T-M3K-JOB-01). Scartati: un lettore per consumatore, contro il criterio del punto 8; il valore 2 per i pixel scalati, che li segnerebbe come persi.
+6. Confine esatto dei punti clippati (livelli, curva, gamut, lato basso): la derivata unilaterale di modulo maggiore, quindi la riga non si annulla; è la regola di ADR-17.b §b.7 già scritta. Scartato: riga nulla sul confine, che darebbe varianza 0 a un pixel che non ha perso informazione.
+7. Dominio di `Δ_max` (ADR-17.b §b.12): la regola è una condizione sufficiente, `t ≥ 7` con `n·2·φ(t)/t ≤ 10⁻⁶` (`n` numero delle variabili gaussiane che entrano nelle statistiche, `C·K·P` per un operatore per pixel), oppure un altro evento con probabilità di uscita ≤ 10⁻⁶ dimostrata nel protocollo della slice; il protocollo di M3.k (K3) sceglie il più piccolo multiplo di 0,01 che la soddisfa. Nessun vincolo nuovo sui protocolli già scritti di M3.c e M3.h, che usano eventi propri: un `t` più grande è solo più conservativo (allarga `Δ_max`, la potenza si verifica a parte). Scartati: il più piccolo multiplo di 0,01 come regola per ogni slice, che renderebbe difformi protocolli già scritti senza alcun guadagno; `t` reale non arrotondato nel protocollo di M3.k, che non si scrive in modo verificabile; la formula `C·K·P` per tutti, che sottostima `n` dove le sorgenti sono più dei pixel (pila con master).
+8. Categoria di `post.plane_layout` rinviata a C-09 campo 10, come la riga `demosaic` rinvia a C-03. Scartata: fissarla in ADR-03.b, che non è la casa dei codici degli operatori.
+9. Mappa `tests/trace/M3k.tsv`: righe di `M3h.tsv` più le righe della tabella ID → test di `plans/M3k.md` §8 con i token pianificati, come lo scheletro di H0 (il testo di K0 nel piano dice «senza test»; i token pianificati rendono la copertura controllabile dallo script e restano non coperti finché le unità non fondono i test). Aggiunte rispetto alla tabella del piano, sul precedente di M3.g e M3.h: T-M3C-VAR-09 nelle righe ADR-17.b e D-17.b, T-M3K-OPS-01 nella riga ADR-03.b, T-M3K-MEM-01 e T-M3K-MEMFN-01 nella riga ADR-06. Scartato: righe senza token, che `tools/m3k_conti.py` non potrebbe confrontare con la tabella del piano.
+10. Sezione M3.k di `docs/test-matrix.md` con i 28 ID nuovi di `plans/M3k.md` §8 e la quota di T-FBK-01, come G0a di M3.g; criteri e classi li fissa C-09 (K2b).
+11. Linearità dell'uscita (precisazione di L2): funzione del tipo, dei parametri e della linearità dichiarata dell'ingresso, mai dei dati; nessun operatore rende `linear` un ingresso `nonlinear` (livelli `keep` su ingresso `nonlinear` → `nonlinear`); vale anche per l'elenco dei trasparenti di L10 e per X9 di M3.n (richiesta ad altre slice); caso in T-M3K-OPS-01. Scartata: la linearità dai soli tipo e parametri, che dichiarerebbe `linear` i livelli `keep` dopo una curva o un asinh con `k > 0` e farebbe calcolare i rapporti di §10.10.1 su dati non lineari presentati come lineari (ADR-03.a riga 12).
+12. Gamut a `dimensionless` anche su ingresso lineare in ADU (ADR-03.b §b.14, «Grandezza conservata»): il gamut porta i valori nel cubo del display `[0, 1]³`, che è adimensionale, quindi dopo il gamut l'unità è `dimensionless` e la grandezza conservata è assente, come dopo livelli, curva e asinh (L2 elenca questi tre). Scartata: tenere l'unità dell'ingresso, che dichiarerebbe in ADU valori clippati o scalati al cubo del display.
+
+## Lacune nuove di K0
+
+Decise dal coordinatore dopo K0; l'esito è in fondo a ogni lacuna.
+
+- **N1. Codice dello stop della portata assente (L17).** Fatti: per varianza presente e `variance_scope` assente, C-03 campo 2 (riga 8 della tabella degli stop, `docs/contracts/C-03-debayer.md:53`) e C-04 (`docs/contracts/C-04-stelle.md:77`) usano `metadata_missing`, `var.scope_unknown_input`; M3.g (`docs/decisions/M3g-lacune.md:395`) `unsupported`, `variance.scope_unknown`, che è anche il nome del codice derivato di `measure` (ADR-03.b §b.13, `docs/contracts/ADR-03-pixel-maschere.md:479`); l'opzione A di L17 scrive `unsupported`, `var.scope_unknown`. Opzioni: A, tenere `var.scope_unknown` (quarta variante); B, allinearsi ai contratti chiusi C-03 e C-04 (`metadata_missing`, `var.scope_unknown_input`); C, allinearsi a M3.g (`unsupported`, `variance.scope_unknown`, stesso nome del codice di `measure`). Raccomandazione: B, perché la condizione è un metadato mancante e due contratti chiusi la chiamano già così; la variante di M3.g si allinea nel suo contratto C-06 (G1). **Esito: DECISA: B**, coordinatore, punto 111 (f): `metadata_missing`, `var.scope_unknown_input`, un solo nome per C-03, C-04, M3.g e M3.k; dove un contratto chiuso ne usa un altro si emenda alla prima unità che lo tocca. Testo: C-09 campo 2 (K2b), L17 sopra.
 
 ## Review del piano
 
@@ -429,8 +519,9 @@ Decisioni del coordinatore (`docs/decisions/M3-interfacce.md`, punti 1-46) e ric
 Punti applicati:
 - Punto 34: i test rossi di K5…K14 si fondono solo col codice che li rende verdi (§2, §6 «Fusione del codice»).
 - Punti 36 e 45: ordine degli emendamenti sui file condivisi secondo la catena dei gate (`tools/trace.py prereqs`): `operations.hpp` e `operations.cpp` dopo H3 di M3.h e prima di M3.j, M3.i, M3.l, M3.m (§4 «File condivisi», §12 «Confini condivisi»); K0 parte dal testo delle unità di documenti di M3.c…M3.h sugli stessi contratti (C0a, D0a, E0a, F0a, G0a, H0) e le slice seguenti dal suo (§4, §6 ordine e «Possono partire prima», K0, §16). K5 tocca anche `operations.hpp` (§4).
-- Punto 42: L6 decisa (A1, CORE-MATH `asinh`, `exp`, `sinh`, `asin`; `pow` e `atan2` esclusi); K2 diventa «contratto C-09 e adozione di CORE-MATH» con `third_party/core-math/`, riga in `U12-third-party.md`, audit in `docs/decisions/M3k-core-math.md`, test T-M3K-CMA-01 e T-M3K-CMA-02, riesecuzioni T-M2F-02, fuzz breve, T-M2R5-05 (§4, §6 K2 e tabella dei modelli, §8 tabelle e tolleranze con `k_ulp = 0,5`, §10 punti 3-4, §11, §12, §13 «LUT» e `plans/M3.md` riga 67); emendamento di ADR-07.a in K0 non più condizionato (K0, §4); offerta OK9 a M3.q (§3); L6 e L13 aggiornate qui. Resta aperto in L6 solo il riferimento R-A/R-B.
+- Punto 42: L6 decisa (A1, CORE-MATH `asinh`, `exp`, `sinh`, `asin`; `pow` e `atan2` esclusi); K2 diventa «contratto C-09 e adozione di CORE-MATH» con `third_party/core-math/`, riga in `U12-third-party.md`, audit in `docs/decisions/M3k-core-math.md`, test T-M3K-CMA-01 e T-M3K-CMA-02, riesecuzioni T-M2F-02, fuzz breve, T-M2R5-05 (§4, §6 K2 e tabella dei modelli, §8 tabelle e tolleranze con `k_ulp = 0,5`, §10 punti 3-4, §11, §12, §13 «LUT» e `plans/M3.md` riga 67); emendamento di ADR-07.a in K0 non più condizionato (K0, §4); offerta OK9 a M3.q (§3); L6 e L13 aggiornate qui. Il riferimento R-A/R-B di L6 è deciso al punto 78 (R-B).
 - Punto 46: nessun cambio (M3.k copia il WCS nelle card, non legge `astro.wcs.v1`).
+- Punto 111 (f): stop della portata assente `metadata_missing`, `var.scope_unknown_input` (L17, N1); mappa coi token pianificati confermata (scelta 9); il test dell'obbligo U12 di CORE-MATH resta `T-U12-13`, nessun ID T-M3K-CMA-03: token pianificato nella riga NFR-LIC-01.d di `tests/trace/M3k.tsv` e in K2a del piano.
 - Punto 47: (a) un'unità che non chiama codice delle slice precedenti si fonde senza aspettare il loro gate (K2a, adozione di CORE-MATH; vale anche per KM); il codice di K5…K14 resta dopo il Gate M3.h; (b) il codice di `measure` dei fattori lo crea M3.q nel ramo `color_node` e K10 non ne aggiunge (D3 chiusa); (c) la riga CORE-MATH entra nella tabella delle dipendenze di `plans/M3.md` con l'emendamento del piano master.
 - Punto 55 (c): catena dei gate per `operations.*`: h, k, j, i, l, m (K5 dopo H3, prima di J9a/J11, I3, DN4).
 - Punto 58: la sorgente dei fattori `color_node` (C2) si decideva prima del contratto di M3.k; chiusa dal punto 62 c.

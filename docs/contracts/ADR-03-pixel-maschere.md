@@ -502,7 +502,7 @@ Le altre capability elencate al §7.3 riga 699 hanno già un tipo: CFA è `plane
 
 ### b.14 Tabella delle operazioni e ADR-16.b §b.2
 
-Le righe di R1 restano. `calibrate` resta la riga della ricetta `.a` (ADR-16.a: quattro ingressi `raw`). La calibrazione `.b` usa tre righe nuove, assegnate a ogni ingresso dal suo ruolo e dal suo stato dichiarato secondo ADR-16.b §b.2; il debayer (F-CAL-08, C-03) usa la quarta, `demosaic`; il resampling (F-REG-03, C-06) usa la quinta, `resample`; la pila (F-STK-01, C-07) la sesta, `stack`:
+Le righe di R1 restano. `calibrate` resta la riga della ricetta `.a` (ADR-16.a: quattro ingressi `raw`). La calibrazione `.b` usa tre righe nuove, assegnate a ogni ingresso dal suo ruolo e dal suo stato dichiarato secondo ADR-16.b §b.2; il debayer (F-CAL-08, C-03) usa la quarta, `demosaic`; il resampling (F-REG-03, C-06) usa la quinta, `resample`; la pila (F-STK-01, C-07) la sesta, `stack`; gli operatori per pixel di M3.k (F-POST-02.a, F-POST-04.a, F-POST-06.a.1, C-09) usano le righe dalla settima all'undicesima:
 
 | Operazione | Ingressi (ADR-16.b §b.2) | Fase ammessa | Linearità ammessa |
 |---|---|---|---|
@@ -512,10 +512,15 @@ Le righe di R1 restano. `calibrate` resta la riga della ricetta `.a` (ADR-16.a: 
 | `demosaic` | immagine `cfa` calibrata: uscita di un nodo di calibrazione del progetto, oppure FITS con fase `calibrated` dichiarata | `calibrated` | `linear` |
 | `resample` | immagine calibrata: uscita di un nodo di calibrazione o di debayer del progetto, oppure FITS con fase `calibrated` dichiarata | `calibrated` | `linear` |
 | `stack` | frame allineati sulla stessa griglia: uscite di nodi `warp.resample` del progetto, oppure FITS con fase `calibrated` dichiarata (C-07 §2.1) | `calibrated` | `linear` |
+| `post_balance` | immagine `rgb` lineare (bilanciamento, C-09): uscita di un nodo del progetto oppure FITS con fase dichiarata | `calibrated`, `prestacked` | `linear` |
+| `post_levels` | immagine `mono` o `rgb` (livelli, C-09): uscita di un nodo del progetto oppure FITS con fase dichiarata | `calibrated`, `prestacked` | `linear`, `nonlinear` |
+| `post_curve` | immagine `mono` o `rgb` (curva per canale, C-09): uscita di un nodo del progetto oppure FITS con fase dichiarata | `calibrated`, `prestacked` | `linear`, `nonlinear` |
+| `post_asinh` | immagine `mono` o `rgb` (asinh cromatico, C-09): uscita di un nodo del progetto oppure FITS con fase dichiarata | `calibrated`, `prestacked` | `linear` |
+| `post_gamut` | immagine `rgb` (stadio di gamut, C-09): uscita di un nodo del progetto oppure FITS con fase dichiarata | `calibrated`, `prestacked` | `linear`, `nonlinear` |
 
 Regole (T-M3A-TYP-18):
 
-- `prestacked` non è ammessa in nessuna delle sei righe.
+- `prestacked` non è ammessa in nessuna delle sei righe. La regola vale per le sei righe della calibrazione, del debayer, del resampling e della pila; le righe di M3.k ammettono `prestacked` (sotto).
 - Esito di `require_operation_allowed`: codici di R1, la fase prima della linearità (`op.phase_blocked`, `op.linearity_blocked`), con il ruolo dell'ingresso nel contesto.
 - Nell'analisi (G-CAL, ADR-16.b §b.1) un master fuori dalla sua riga è `excluded` con motivo `phase` o `linearity` (ADR-16.b §b.3), non uno stop. Un light fuori dalla sua riga ferma l'analisi con quei codici, perché senza light non esiste alcuna ricetta. Nel preflight del nodo valgono ADR-16.b §b.8 e §b.9.
 - Un master di stato `unknown`, `scaled` o incompleto non ha riga: è `excluded` per stato (ADR-16.b §b.2) prima del controllo di fase.
@@ -544,6 +549,14 @@ Regole della riga `stack` (decisioni L8, L9 e L11 di `docs/decisions/M3h-lacune.
 - Esito di `require_operation_allowed` come per le altre righe, nel preflight e prima di ogni lettura di campioni: fase prima della linearità. `raw` e `prestacked`: `incompatible`, `op.phase_blocked` (una pila di pile è F-STK-07, P1); linearità `nonlinear` o `unknown`: `incompatible`, `op.linearity_blocked`.
 - Fase dell'uscita `prestacked`, nessun valore nuovo dell'enum: il significato di `prestacked` in R1 («calibrato e prestacked importati») si estende a «impilata, importata o prodotta»; la provenienza la dice il DAG (una pila importata non ha nodi a monte). L'uscita porta `lin = linear`, `demosaic` assente, coverage presente, `conserved_quantity` e `wcs_status` comuni agli ingressi (§b.20), `measure` = `merge_measure` più i codici di C-07 §7.4.
 - **Maschera degli operatori di combinazione.** Pixel valido della pila: nessun bit. Pixel invalido (campioni validi sotto il minimo per pixel, insieme tenuto sotto `clip_min_kept`): `support_incomplete` più l'unione dei bit dei campioni del pixel; pixel `result_nonfinite`: il bit 8 più la stessa unione. Sostituisce, per questi operatori, il terzo invariante di ADR-03.a; la regola è una proprietà dichiarata nella voce del registro di `stack.combine` e la verifica la suite di conformità (punto 72 a), non `operator_output_invariants_hold`, che vede solo l'uscita. Il conteggio dei campioni per pixel non usa `coverage_plane` (§b.5): sono gli artefatti per ruolo di C-07 §7.3.
+
+Regole delle righe di M3.k (decisioni L2, L9 e L16 di `docs/decisions/M3k-lacune.md`, punto 78; contratto C-09; T-M3K-OPS-01, unità K5):
+
+- Esito di `require_operation_allowed` come per le altre righe, nel preflight e prima di ogni lettura di campioni: fase prima della linearità. `raw`: `incompatible`, `op.phase_blocked`; linearità fuori dalla colonna della riga, `unknown` compresa: `incompatible`, `op.linearity_blocked`. Nessun valore nuovo di `process_phase` né di `linearity_class`; le righe esistenti non cambiano esito (T-M2R1-05, T-M3A-TYP-18).
+- Layout: si controlla nella validazione della ricetta, prima di ogni lettura di campioni, fuori da `blocked_code` e da `process_state` (che portano solo fase e linearità): un layout fuori dalla colonna «Ingressi» della riga (`cfa`, `multi_plane`; `mono` per bilanciamento e gamut) dà lo stop `post.plane_layout`, con categoria e contesto di C-09 campo 10. L'asinh su `mono` è il caso degenere `I = u` con peso `w = (1)`.
+- Origine: l'uscita di un nodo del progetto (pila, calibrazione, debayer, resampling o un altro operatore di M3.k) oppure un FITS con fase dichiarata (`ASTRPHAS` o `fits_read_options::declared_phase`, F-IO-10); l'origine va nella provenance. Fase assente (FITS senza `ASTRPHAS` e senza dichiarazione): stop `metadata_missing` con il codice di C-09 campo 10, prima di ogni calcolo, come la riga `demosaic`. Pila prodotta e pila importata si trattano allo stesso modo (fase `prestacked`, riga `stack`).
+- Fase dell'uscita copiata dall'ingresso; linearità dell'uscita funzione del tipo, dei parametri e della linearità dichiarata dell'ingresso, mai dei dati (L2 = A, C-09): nessun operatore rende `linear` un ingresso `nonlinear`, quindi su ingresso `nonlinear` l'uscita è `nonlinear` per ogni operatore; su ingresso `linear` l'uscita è `linear` per il bilanciamento, i livelli con politica `keep` e l'asinh con `k = 0`, `nonlinear` per i livelli con `clip`, la curva, l'asinh con `k > 0` e il gamut con ogni politica. Le righe `post_balance` e `post_asinh` ammettono solo `linear`; le righe `post_levels`, `post_curve` e `post_gamut` ammettono anche `nonlinear`, e i livelli `keep` danno `linear` solo su ingresso `linear`. La verifica la suite di conformità dalla voce del registro (punto 72 a), con il caso dei livelli `keep` su ingresso `nonlinear` in T-M3K-OPS-01.
+- Grandezza conservata (§b.20): resta col bilanciamento (scala dichiarata per canale) e con gli operatori che non cambiano unità; con livelli, curva, asinh e gamut il campo è assente, stato dichiarato e non default (`unit = dimensionless`, C-09).
 
 ### b.15 Modifiche a §b.1–b.11 e ad ADR-03.a
 
