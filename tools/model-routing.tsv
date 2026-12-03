@@ -1,8 +1,9 @@
-# Modello per unità e ruolo (fonte: plans/M3a.md e plans/M3b.md, tabelle «Modelli per unità»; AGENTS.md, «Delega e review»).
+# Modello per unità e ruolo (fonte: plans/M3a.md e plans/M3b.md, tabelle «Modelli per unità» dei piani di slice e decisioni di docs/decisions/M3-interfacce.md; AGENTS.md, «Delega e review»).
+# La tabella dà il modello di ogni delega lanciata come agente sull'abbonamento, con il modello esplicito.
 # Colonne: unità, modello dei test, modello del codice. I ruoli arb-tests e arb-code seguono tests e code.
 # Ruoli senza unità: mech (passi meccanici: lanciare script, mutazioni, rinomine, record) = haiku;
-# infra (lavoro ordinario fuori dalle verità: strumenti, librerie, indagini) = sonnet; review = opus.
-# Review dei gate: opus; fable ammesso con parsimonia per i controlli maggiori (utente, 11/11/2026): review del gate M3.b = fable.
+# infra (lavoro ordinario fuori dalle verità: strumenti, librerie, indagini) = sonnet.
+# Review: Argon via tools/review.sh se utilizzabile; altrimenti agente separato, modello e definizione di «complessa» in AGENTS.md, «Delega e review».
 U4	sonnet	sonnet
 U5	sonnet	sonnet
 U6	opus	opus
@@ -30,3 +31,5 @@ B15a	opus	opus
 B15	opus	opus
 B16	sonnet	sonnet
 B17	sonnet	sonnet
+S2c	sonnet	sonnet
+E8t	opus	opus

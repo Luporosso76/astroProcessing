@@ -1,5 +1,7 @@
 # ExecPlan M3.b: master completi (F-CAL-01.b)
 
+Le deleghe e le review di questo piano seguono `AGENTS.md`, «Delega e review»: gli strumenti `delegate.sh`, `agent-api.sh` e il revisore `claude` di `review.sh` non esistono.
+
 Stato: **PLANNED**. Convenzione: `PLANS.md`. Piano madre: `plans/M3.md` (riga della slice M3.b, «Base comune», «Questioni aperte», «Dati pubblici e blocchi»). Modello di formato: `plans/M3a.md`.
 
 ## 1. Ambito

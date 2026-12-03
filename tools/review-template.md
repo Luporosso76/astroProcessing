@@ -36,7 +36,7 @@ Se il file di fatti indica un giro precedente (artefatto citato), il perimetro �
 1. verifica che ogni rilievo del giro precedente sia corretto davvero (anche come classe);
 2. rivedi con la checklist solo il codice e i testi cambiati dal giro precedente.
 
-Il file di fatti cita il delta del giro (`tmp/<unità>-roundN.diff`): se il delta va oltre ciò che serve a correggere i rilievi precedenti (riscritture, cambi di impostazione), segnalalo come MED «delta oltre i rilievi» e rivedi comunque tutto il testo nuovo come a un primo giro. Un difetto nuovo in una parte NON cambiata conta per il verdetto solo se è BLOCCANTE. Gli altri vanno in una sezione separata, intitolata esattamente `Fuori delta` e posta prima del verdetto, con lo stesso formato ma prefisso `[FUORI-DELTA]` invece della gravità: non contano per il verdetto e diventano lavoro per un'unità successiva.
+Il file di fatti cita il delta del giro (`tmp/review-delta-<unità>-round2.diff`): se il delta va oltre ciò che serve a correggere i rilievi precedenti (riscritture, cambi di impostazione), segnalalo come MED «delta oltre i rilievi» e rivedi comunque tutto il testo nuovo come a un primo giro. Un difetto nuovo in una parte NON cambiata conta per il verdetto solo se è BLOCCANTE. Gli altri vanno in una sezione separata, intitolata esattamente `Fuori delta` e posta prima del verdetto, con lo stesso formato ma prefisso `[FUORI-DELTA]` invece della gravità: non contano per il verdetto e diventano lavoro per un'unità successiva.
 
 ## Formato della risposta
 
