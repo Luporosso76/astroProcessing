@@ -139,7 +139,7 @@ Conseguenza per i consumatori: la bozza di M3.i (E5, `plans/M3i.md` §3, E5) si 
 
 **Opzioni.**
 - A. Filtro a scatola separabile ripetuto `k` volte (larghezza `2r + 1`, `k` fisso nel contratto), somma in f64 e divisione per il numero dei campioni dentro l'immagine (bordi rinormalizzati). Profilo su un bordo dritto: funzione di ripartizione della somma di `k` uniformi discrete, razionale esatta; costante preservata esattamente.
-- B. Gaussiana campionata e normalizzata: richiede `exp`. Con il punto 42 (deciso dal coordinatore) `exp` correttamente arrotondata entra da CORE-MATH in K2a di M3.k, quindi il bound in ulp della libreria non serve più; resta la dipendenza dal codice di K2, che sposterebbe J5b dopo il Gate M3.k (oggi J5b si fonde dopo M3.a).
+- B. Gaussiana campionata e normalizzata: richiede `exp`. Con il punto 42 (deciso dal coordinatore) `exp` correttamente arrotondata entra da CORE-MATH in K2a di M3.k, quindi il bound in ulp della libreria non serve più; resta la dipendenza dal codice di K2a, che col punto 66 conta come base: J5b si fonderebbe dopo K2a, senza aspettare il Gate M3.k (oggi J5b si fonde dopo M3.a). A resta la scelta perché evita `exp` ed è bit-esatta (punto 79).
 - C. Rampa sulla distanza euclidea esatta dal bordo: profilo esatto con la sola `sqrt`, ma definita solo per maschere binarie.
 - D. Binomiale separabile (pesi dyadic): esatta in f64 solo fino a ordini piccoli.
 
@@ -193,7 +193,7 @@ Conseguenza per i consumatori: la bozza di M3.i (E5, `plans/M3i.md` §3, E5) si 
 
 ## L8. Politica di riordino
 
-**Stato: DECISA dal coordinatore** (`docs/decisions/M3-interfacce.md` punto 79): opzione A: `derived_generator` restituisce la catena rigenerata, solo con radice `mask.derive`; dipinte, importate e composizioni ammettono solo `frozen_asset` (`mask.policy_kind`); lo stato di validità è l'esito della funzione, scritto nella provenance; scritta in C-11 §8.5.
+**Stato: DECISA dal coordinatore** (`docs/decisions/M3-interfacce.md` punto 79): opzione A: `derived_generator` restituisce la catena rigenerata, solo con radice `mask.derive`; dipinte e importate (in C-11 §8.5 anche congelate e `background`) ammettono solo `frozen_asset` (`mask.policy_kind`); lo stato di validità è l'esito della funzione, scritto nella provenance; scritta in C-11 §8.5.
 
 **Blocca** F-ANA-04.a di M3.r (sua L18, riordino con P-REORDER: legame relativo e controllo alla pubblicazione del candidato); da decidere prima di R0a di M3.r e di J10 di M3.j.
 
@@ -213,7 +213,7 @@ Conseguenza per i consumatori: la bozza di M3.i (E5, `plans/M3i.md` §3, E5) si 
 - B. Come A, con traslazioni intere (crop) e ribaltamenti esatti ammessi come trasformazioni.
 - C. Politica globale del progetto invece che per riferimento.
 
-**Raccomandazione: A (funzione pura più `dag.cycle` di `recipe_graph::resolve`; il legame relativo e il controllo alla pubblicazione del candidato sono di M3.r, rinvio con F-ANA-04.a nel piano §12). Aperta: nessuna decisione registrata.** Copre la riga di §11.11 per la parte di M3.j senza toccare confini condivisi; A2 è il lavoro di M3.r; B aggiunge una trasformazione che nessun operatore del registro richiede (si aggiunge quando un operatore che cambia la geometria la porterà nel proprio contratto; il crop della mitigazione del piano master riga 2847 è una divergenza dichiarata nel piano §12); C nasconde la politica al singolo candidato, contro §14.3.
+**Raccomandazione: A (funzione pura più `dag.cycle` di `recipe_graph::resolve`; il legame relativo e il controllo alla pubblicazione del candidato sono di M3.r, rinvio con F-ANA-04.a nel piano §12). Superata dal punto 79 (stato in testa a L8).** Copre la riga di §11.11 per la parte di M3.j senza toccare confini condivisi; A2 è il lavoro di M3.r; B aggiunge una trasformazione che nessun operatore del registro richiede (si aggiunge quando un operatore che cambia la geometria la porterà nel proprio contratto; il crop della mitigazione del piano master riga 2847 è una divergenza dichiarata nel piano §12); C nasconde la politica al singolo candidato, contro §14.3.
 
 ---
 
@@ -284,7 +284,7 @@ Conseguenze nel piano: il criterio di T-M3J-ASSET-01 (test del gate) è legato a
 - C. Solo primitive; ogni consumatore calcola la varianza con le proprie righe e porta la maschera nel proprio contratto. Lascia C-09 campo 7 senza slice.
 - D. Primitive più `mask.apply` con **varianza per righe secondo ADR-17.b §b.1 e §b.7**: riga dell'uscita `(1 − m)·ρ_x + m·ρ_z`, varianza e blocco fra canali dalle righe di `x` e `z`, righe dell'uscita esposte (regola di §b.1 per gli operatori ammessi su ingressi correlati), `variance.fixed_weight_approximation` quando la lineage della maschera condivide almeno una sorgente di §b.1 con quella di `x` o di `z` (predicato esportato da J11 per i consumatori delle primitive), `z` per pixel di `x` senza riferimento, `z` spaziale o di un altro ramo su ingresso `marginal` senza riferimento → `var.marginal_input`; riga di `mask.apply` in ADR-17.b §b.8 (J0t, nell'ordine dei punti 36 e 45). Nessun codice nuovo.
 
-**Raccomandazione: D. Aperta: nessuna decisione registrata in `docs/decisions/M3-interfacce.md` né qui.** Varianza esatta con `m` fissata, approssimazione dichiarata altrimenti; nessun codice nuovo; copre C-09 campo 7 e gli usi «protezione» dei consumatori. A dà un dato meno informativo e un codice in più; B ferma le misure a valle; C lascia scoperta l'applicazione con maschera di M3.k. Dipendenze di codice: tipo «riga» (M3.d, decisione 3), composizione (M3.g, G7), righe di M3.k (OK2); J11 si fonde dopo il Gate M3.k.
+**Raccomandazione: D. Superata dal punto 79 (stato in testa a L11).** Varianza esatta con `m` fissata, approssimazione dichiarata altrimenti; nessun codice nuovo; copre C-09 campo 7 e gli usi «protezione» dei consumatori. A dà un dato meno informativo e un codice in più; B ferma le misure a valle; C lascia scoperta l'applicazione con maschera di M3.k. Dipendenze di codice: tipo «riga» (M3.d, decisione 3), composizione (M3.g, G7), righe di M3.k (OK2); J11 si fonde dopo il Gate M3.k.
 
 ---
 
@@ -419,5 +419,5 @@ Fonti: `docs/decisions/M3-interfacce.md` (punti 1-65) e le sezioni delle interfa
 **Richieste non accolte o da decidere**
 
 - Chiuse dal coordinatore: formato della maschera (punto 55 b, L3 A; M3.l e M3.n si sono allineate; divergenza 1 del piano §3) e garbage collection con lease degli asset (punto 55 a, limite dichiarato, nessun rinvio a M3.r; divergenza 8 del piano §3).
-- M3.l e M3.m scrivono «raccomandazione C di L11» (varianza della fusione calcolata dal consumatore); M3.i scrive che L11 D è decisa dal coordinatore. Nessuna decisione registrata su L11; C è contenuta in D (le primitive restano), quindi nessuna modifica: L11 resta aperta e blocca J0.
+- M3.l e M3.m scrivono «raccomandazione C di L11» (varianza della fusione calcolata dal consumatore); M3.i scrive che L11 D è decisa dal coordinatore. C è contenuta in D (le primitive restano), quindi nessuna modifica; L11 è decisa = D dal punto 79 e non blocca più J0.
 - Verso M3.h (H7d, H9s): zero stelle sulla pila dà lo stop `stars.none_detected` di M3.e senza artefatto (O5 e H7d di `plans/M3h.md`); nessuna riserva.

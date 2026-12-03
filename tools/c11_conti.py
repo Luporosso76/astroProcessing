@@ -6,9 +6,10 @@ Uscita 0 se ogni valore calcolato coincide con quello scritto nella riga o nella
 diagnosi su stderr e uscita non nulla.
 
 Documenti controllati: docs/contracts/C-11-maschere.md (§6.1 limiti, §6.2 esempi, §6.5 invert e opacity, §6.6 feather,
-§9.3 gate, §10.2 categorie e test degli stop, §12 test, intestazione), docs/contracts/ADR-10-sezione-maschere.md,
+§7 e §8.4 stop del lettore FITS, §9.3 gate, §10.2 categorie e test degli stop, §11.3 selezione e sequenze, §12 test,
+intestazione), docs/contracts/ADR-10-colore-wcs.md,
 docs/decisions/M3j-lacune.md (esiti), plans/M3j.md (ID dei test), tests/trace/M3j.tsv, tools/check.sh,
-docs/contracts/README.md. Le verifiche numeriche sono esatte (interi e razionali) o su insiemi finiti dichiarati.
+docs/contracts/README.md, docs/contracts/C-04-stelle.md (dominio di `bkg_cell_px`), righe citate di src/core. Le verifiche numeriche sono esatte (interi e razionali) o su insiemi finiti dichiarati.
 """
 
 import math
@@ -22,7 +23,7 @@ from fractions import Fraction
 sys.dont_write_bytecode = True
 
 C11 = "docs/contracts/C-11-maschere.md"
-ADR10 = "docs/contracts/ADR-10-sezione-maschere.md"
+ADR10 = "docs/contracts/ADR-10-colore-wcs.md"
 LACUNE = "docs/decisions/M3j-lacune.md"
 PLAN = "plans/M3j.md"
 MASTER = "ASTRO_POSTPROCESSING_PLAN_v2.2.1.md"
@@ -245,10 +246,23 @@ def feather_checks(errors):
         errors.append(f"{C11} §6.6: tre passate esatte diverse dalla ripartizione della somma di uniformi")
     tol = (1 + U32) ** 3 - 1
     for v, p in zip(fl[9:16], prof):
-        half_ulp = Fraction(2) ** (max(math.floor(math.log2(p)), -126) - 24)
-        if abs(v - p) > tol * p + half_ulp:
-            errors.append(f"{C11} §9.2: feather f32 fuori tolleranza {float(tol)} sul profilo: {float(v)} contro {p}")
+        if abs(v - p) > tol * p:
+            errors.append(f"{C11} §9.2: feather f32 fuori dal bound assoluto ((1 + u_32)^3 − 1)·p: {float(v)} contro {p}")
             break
+    # spigolo: prodotto dei due profili di bordo, sei arrotondamenti
+    tol6 = (1 + U32) ** 6 - 1
+    grid = [[Fraction(1) if (i >= 12 and j >= 12) else Fraction(0) for i in range(24)] for j in range(24)]
+    for _ in range(3):
+        grid = [box_pass(r, 1, True) for r in grid]
+    cols = [box_pass([grid[j][i] for j in range(24)], 1, True) for i in range(24)]
+    for _ in range(2):
+        cols = [box_pass(c, 1, True) for c in cols]
+    for i in range(9, 16):
+        for j in range(9, 16):
+            p = prof[i - 9] * prof[j - 9]
+            if abs(cols[i][j] - p) > tol6 * p:
+                errors.append(f"{C11} §9.2: feather f32 sullo spigolo fuori dal bound ((1 + u_32)^6 − 1)·p")
+                return prof
     # casi avversi: tutto 1, nextafter(1, 0), mescolati: nessun valore fuori [0, 1], costante preservata
     na = Fraction(f32(1.0 - 2.0**-24))
     for case in ([Fraction(1)] * 9, [na] * 9, [Fraction(1), na] * 5):
@@ -360,6 +374,7 @@ def check_limits(errors, text, m):
     exp = {
         "`Q`": [f"{Q} unità per pixel"],
         "`L_ax`": [f"{p2(log2_exact(L))} = {L} px", f"`fits.hpp:34`", f"{m['centre_max']} < {p2(24)}"],
+        "`max_pixels`": [f"{p2(log2_exact(m['max_pixels']))} = {m['max_pixels']} px", "`input_format.hpp:21`"],
         "`C_max`": [f"{p2(log2_exact(C_MAX))} = {C_MAX} unità", f"{p2(log2_exact(C_MAX // Q))} px"],
         "`R_max`": [f"{p2(log2_exact(R_MAX))} = {R_MAX} unità", f"fino a `L_ax` px"],
         "`D_max`": [f"| {p2(log2_exact(m['D_max']))} |", f"`C_max` + {p2(24)}", f"≤ {p2(log2_exact(m['D_max']))}"],
@@ -428,6 +443,53 @@ def check_opacity_text(errors, text, worst):
         errors.append(f"{C11} §6.5: 1 + 2^−54 non si arrotonda a 1")
 
 
+def check_generators(errors, text, m):
+    """Numeri di §2.2, §9.2 (ii), §10.3: geometria della radice, normalità del feather, bkg_cell_px, raggi."""
+    sec22 = section(text, "### 2.2 Nodi e ricetta", C11, errors)
+    need(errors, C11, "§2.2 radice", row(errors, C11, sec22, "`mask.paint` radice"),
+         ["`1 ≤ width ≤ L_ax`", "`1 ≤ height ≤ L_ax`", "`width·height ≤ max_pixels`", "`mask.event_invalid`",
+          "`mask.event_limit`"])
+    if m["L_ax"] ** 2 <= m["max_pixels"]:
+        errors.append(f"{C11} §2.2: il tetto max_pixels non limita width·height")
+    sec92 = section(text, "### 9.2 Soglie (ADR-09.b §b.4)", C11, errors)
+    low = (1 - U32) ** 6 * Fraction(1, (2 * RHO_MAX + 1) ** 6)
+    if not low > Fraction(1, 2**126):
+        errors.append(f"{C11} §9.2: il minimo del profilo del feather non è normale")
+    need(errors, C11, "§9.2 feather", sec92, ["regola 3 di ADR-09.b §b.3", "`|v − p| ≤ ((1 + u_32)^3 − 1)·p`",
+                                              "`|v − p| ≤ ((1 + u_32)^6 − 1)·p`",
+                                              "`(1 − u_32)^6·(2ρ_max + 1)^−6` > `2^−126`"])
+    c04 = read("docs/contracts/C-04-stelle.md")
+    cell = re.search(r"^\| `bkg_cell_px` \| intero `c ∈ \[(\d+), (\d+)\]` \|", c04, re.M)
+    if not cell:
+        errors.append("docs/contracts/C-04-stelle.md §2.2: riga di `bkg_cell_px` non trovata")
+        return
+    sec103 = section(text, "### 10.3 Generatori", C11, errors)
+    obj = [ln for ln in sec103.split("\n") if ln.startswith("- **`object`**")]
+    stars = [ln for ln in sec103.split("\n") if ln.startswith("- **`stars`**")]
+    if len(obj) != 1 or len(stars) != 1:
+        errors.append(f"{C11} §10.3: voci di `object` o `stars` non uniche")
+        return
+    need(errors, C11, "§10.3 object", obj[0], [f"`bkg_cell_px` intero in `[{cell.group(1)}, {cell.group(2)}]`",
+                                               "`stars.background_not_evaluable`", "`stars.median_sum`",
+                                               "maschera d'esclusione del passo 1", "`rho_open` oltre `ρ_max`"])
+    need(errors, C11, "§10.3 stars", stars[0], [f"`⌈fl(r_fixed·{Q})⌉` unità", f"`R_max` = {p2(log2_exact(R_MAX))}",
+                                                f"`|{Q}·x|`"])
+    # i raggi sotto R_max sono interi esatti in f64 e la conversione non perde nulla
+    if R_MAX > 2**53:
+        errors.append(f"{C11} §10.3: R_max oltre gli interi esatti di f64")
+
+
+def check_adr10_tests(errors, rows):
+    adr_m = section(read(ADR10), "## Maschere (sezione di M3.j, J0)", ADR10, errors)
+    m5 = adr_m.split("### m.5 Test")[-1]
+    want = set(re.findall(r"T-M3[AJ]-[A-Z]+-\d\d", m5))
+    got = set(filter(None, rows.get("ADR-10", ("", ""))[0].split(",")))
+    if not want or got != want:
+        errors.append(f"{TSV}: riga ADR-10 diversa dai test di ADR-10 §m.5: {sorted(got ^ want)}")
+    if "M3j-J2.md" not in rows.get("ADR-10", ("", ""))[1]:
+        errors.append(f"{TSV}: riga ADR-10 senza M3j-J2.md (T-M3A-TYP-09)")
+
+
 def ids_in(s):
     out = set()
     for m in re.finditer(r"T-M3([AJ])-([A-Z]+)-(\d\d)((?:, \d\d)*)", s):
@@ -442,6 +504,7 @@ def check_tests_and_stops(errors, text):
     ids12 = [ln.split("|")[1].strip() for ln in sec12.split("\n") if ln.startswith("| T-M3")]
     if len(ids12) != len(set(ids12)):
         errors.append(f"{C11} §12: ID ripetuti")
+    verify = {ln.split("|")[1].strip(): ln.split("|")[3] for ln in sec12.split("\n") if ln.startswith("| T-M3")}
     ids12 = set(ids12)
     plan_ids = set(re.findall(r"T-M3J-[A-Z]+-\d\d", read(PLAN)))
     if {i for i in ids12 if i.startswith("T-M3J")} != plan_ids:
@@ -463,14 +526,21 @@ def check_tests_and_stops(errors, text):
                 errors.append(f"{C11} §10.2: test {t} assente da §12")
         if not ids_in(cells[3]):
             errors.append(f"{C11} §10.2: riga senza test: {cells[2]}")
-    codes = set(re.findall(r"`([a-z_]+\.[a-z_.<>]+)`", sec102))
+        for code in re.findall(r"`([a-z_]+\.[a-z0-9_.<>]+)`", cells[2]):
+            for tid in sorted(ids_in(cells[3])):
+                if tid in verify and f"`{code}`" not in verify[tid]:
+                    errors.append(f"{C11} §12: lo stop `{code}` di §10.2 manca dalla colonna «Verifica» di {tid}")
+    codes = set(re.findall(r"`([a-z_]+\.[a-z0-9_.<>]+)`", sec102))
     for c in ("mask.event_invalid", "mask.event_limit", "mask.cost_limit", "mask.rasterizer_version", "mask.edit_geometry",
               "mask.edit_range", "mask.info", "mask.raster_format", "mask.import_unit", "mask.param.<nome>",
               "mask.ref_not_mask", "mask.policy_missing", "mask.policy_kind", "mask.reorder_source",
               "mask.transform_unsupported", "mask.source_geometry", "mask.source_lineage", "mask.source_variance_absent",
               "mask.input_absent", "mask.asset_digest", "mask.asset_missing", "mask.apply_mismatch.<campo>",
               "var.scope_unknown_input", "var.marginal_input", "var.channel_covariance_absent", "dag.cycle",
-              "dag.missing_parent", "input.missing", "op.phase_blocked", "op.linearity_blocked"):
+              "dag.missing_parent", "input.missing", "op.phase_blocked", "op.linearity_blocked",
+              "op.linear_ancestor_missing", "fits.float_scaling", "fits.extension_kind", "fits.int64_scaling",
+              "fits.extension_geometry", "fits.extension_encoding", "stars.none_detected", "stars.background_not_evaluable", "stars.median_sum",
+              "sched.job_exceeds_budget", "resources.planner_input"):
         if c not in codes:
             errors.append(f"{C11} §10.2: manca lo stop `{c}`")
     sec93 = section(text, "### 9.3 Gate", C11, errors)
@@ -498,14 +568,60 @@ def check_citations(errors, text):
     if not master[1565].startswith("La maschera di editing non sostituisce") or "righe 1550-1566" not in head:
         errors.append(f"{C11} intestazione: §10.12 non finisce alla riga 1566")
     for rel, n, needle in (("src/core/resources.cpp", 326, "__extension__ typedef unsigned __int128"),
-                           ("src/core/master.cpp", 141, "__extension__ typedef unsigned __int128")):
+                           ("src/core/master.cpp", 141, "__extension__ typedef unsigned __int128"),
+                           ("src/core/fits_header.cpp", 330, 'idx.find("BUNIT")'),
+                           ("src/core/fits_header.cpp", 331, "upper("),
+                           ("src/core/fits_scan.cpp", 307, 'e.extname != "VARIANCE"'),
+                           ("src/core/fits_scan.cpp", 308, '"fits.extension_kind"'),
+                           ("src/core/fits_scan.cpp", 348, "bscale != 1.0 || bzero != 0.0"),
+                           ("src/core/fits_scan.cpp", 349, '"fits.float_scaling"'),
+                           ("src/core/fits_scan.cpp", 342, "bscale != 1.0 || bzero != 0.0"),
+                           ("src/core/fits_scan.cpp", 343, '"fits.int64_scaling"'),
+                           ("src/core/fits_scan.cpp", 314, "if (e.width() != p.width()"),
+                           ("src/core/fits_scan.cpp", 316, '"fits.extension_geometry"'),
+                           ("src/core/fits_scan.cpp", 326, '"fits.extension_encoding"'),
+                           ("src/core/fits_scan.cpp", 327, '"VARIANCE: BITPIX uguale al tipo dei campioni'),
+                           ("plans/M3g.md", 24, "HDU `COVERAGE` nello scrittore e nel lettore FITS"),
+                           ("plans/M3d.md", 19, "HDU `CHANCOV`"),
+                           ("plans/M3j.md", 38, "| J2, J3, J4, J5a, J5b |"),
+                           ("docs/contracts/ADR-03-pixel-maschere.md", 345, "`EXTNAME = 'COVERAGE'`"),
+                           ("docs/contracts/ADR-03-pixel-maschere.md", 385, "HDU `COVERAGE` ammesso"),
+                           ("docs/contracts/ADR-17-varianza.md", 256, "- FITS: HDU `CHANCOV`")):
         if needle not in read(rel).split("\n")[n - 1]:
             errors.append(f"{rel}:{n}: atteso «{needle}»")
     need(errors, C11, "§6.4", text, ["`resources.cpp:326` e `master.cpp:141`"])
-    if "riga 2571" not in read(ADR10):
-        errors.append(f"{ADR10}: manca la riga 2571 del piano")
-    if "| **M3.j** |" not in read("plans/M3.md").split("\n")[83] or "`plans/M3.md` riga 84" not in text:
-        errors.append(f"{C11} §9.3: riga 84 di plans/M3.md")
+    need(errors, C11, "§8.4", section(text, "### 8.4 Import (L10 = A)", C11, errors),
+         ["`fits_header.cpp:330`", "`fits.bunit`", "`fits_scan.cpp:348-349`", "`fits_scan.cpp:307-309`",
+          "`fits_scan.cpp:342-343`", "`fits_scan.cpp:314-327`",
+          "`fits.float_scaling`", "`fits.extension_kind`", "`mask.param.declared_unit`"])
+    need(errors, PLAN, "riga 38 (J2)", read(PLAN).split("\n")[37],
+         ["M3.g (lettore di `COVERAGE`, `plans/M3g.md:24`)", "M3.d (lettore di `CHANCOV`, T-M3C-VAR-05, `plans/M3d.md:19`)"])
+    need(errors, C11, "§7", section(text, "## 7. Maschere, metadati e bordi", C11, errors),
+         ["`fits.float_scaling`, `fits_scan.cpp:348-349`", "`fits.extension_kind`, `fits_scan.cpp:307-309`",
+          "`fits.int64_scaling`, `fits_scan.cpp:342-343`", "`fits.extension_encoding`, `fits_scan.cpp:314-327`",
+          "`ADR-03-pixel-maschere.md:345` e `385`", "`ADR-17-varianza.md:256`", "Limite del codice attuale, non regola"])
+    need(errors, C11, "§10.2", section(text, "### 10.2 Stop", C11, errors), ["`fits_scan.cpp:348-349` e `307-309`"])
+    need(errors, C11, "§11.3", section(text, "### 11.3 `mask.apply`", C11, errors),
+         ["coppia con `inv_y[c] ≠ 0` o `inv_y[d] ≠ 0`: `NaN`", "`g_c = fl(a + fl(b·J_p[c][c]))`",
+          "`Var(y_c) = fl(fl(g_c·Var(x_c))·g_c)`", "`Cov(y_c, y_d) = +0` con `x` `independent`",
+          "`fl(fl(g_c·Cov(x_c, x_d))·g_d)`", "`Cov(y_c, y_d)` con `c ≠ d` del caso per righe", "`(t₁ + t₂) + t₃`",
+          "ogni altro errore sui parametri",
+          "il piano `c` di `z` è invalido se esiste `d` con `J_p[c][d] ≠ 0` e `x_d` invalido",
+          "con i soli termini il cui coefficiente di `J_y` è non nullo (somma vuota `+0`)",
+          "`T[c][e]` si calcola per `c` valido in `y` ed `e` valido in `x`",
+          "trattando `inv_z[c]` come invalido nella chiamata alla primitiva di §11.2", "nessun `0·NaN`"])
+    need(errors, C11, "§12 T-M3J-APPLY-01", row(errors, C11, section(text, "## 12. Test pianificati", C11, errors),
+                                                "T-M3J-APPLY-01"),
+         ["`J_p` non diagonale con un piano invalido in `x`", "riga di `J_p` lo coinvolge invalido",
+          "riga non lo coinvolge finito, senza `0·NaN`", "`rgb` `marginal` senza blocco, `J_p` diagonale e un piano invalido"])
+    need(errors, C11, "§12 T-M3J-TYPE-01", row(errors, C11, section(text, "## 12. Test pianificati", C11, errors),
+                                               "T-M3J-TYPE-01"),
+         ["raster ben formato con HDU `INVALID`, `VARIANCE`, `COVERAGE` o `CHANCOV`", "`EXTNAME = 'FOO'` (`fits.extension_kind`)"])
+    adr_m = section(read(ADR10), "## Maschere (sezione di M3.j, J0)", ADR10, errors)
+    if "riga 2571" not in adr_m:
+        errors.append(f"{ADR10} «Maschere»: manca la riga 2571 del piano")
+    if "| **M3.j** |" not in read("plans/M3.md").split("\n")[86] or "`plans/M3.md` riga 87" not in text:
+        errors.append(f"{C11} §9.3: riga 87 di plans/M3.md")
 
 
 def trace_ids(args):
@@ -561,6 +677,7 @@ def check_map(errors, ids12, gate):
             errors.append(f"{TSV}: riga {i} vuota o con test fuori da §12")
     if tok("ADR-03.b") != set(filter(None, b["ADR-03.b"][0].split(","))) | {"T-M3A-TYP-09", "T-M3A-TYP-10"}:
         errors.append(f"{TSV}: ADR-03.b non è M3b più T-M3A-TYP-09 e 10")
+    check_adr10_tests(errors, rows)
     if rows.get("M3.j", ("x", ""))[0]:
         errors.append(f"{TSV}: la riga aggregata M3.j deve avere token vuoti")
     return len(rows)
@@ -579,9 +696,12 @@ def check_misc(errors):
             errors.append(f"{LACUNE}: {lid} senza esito del punto 79")
     if not lac.split("\n")[2].startswith("Stato: **DECISE**"):
         errors.append(f"{LACUNE}: riga di stato non aggiornata")
-    adr = read(ADR10)
-    if "\n## Maschere (sezione di M3.j, J0)\n" not in adr or "(C-11-maschere.md)" not in adr:
-        errors.append(f"{ADR10}: intestazione o rinvio a C-11 mancanti")
+    adr_m = section(read(ADR10), "## Maschere (sezione di M3.j, J0)", ADR10, errors)
+    if "(C-11-maschere.md)" not in adr_m:
+        errors.append(f"{ADR10} «Maschere»: rinvio a C-11 mancante")
+    l5 = section(lac, "## L5. Metodo e profilo del feather", LACUNE, errors)
+    if "col punto 66 conta come base" not in l5 or "senza aspettare il Gate M3.k" not in l5:
+        errors.append(f"{LACUNE} L5: opzione B non corretta col punto 66")
 
 
 def report(m, prof, worst):
@@ -609,6 +729,7 @@ def main(argv):
     check_limits(errors, text, m)
     check_examples(errors, text, prof)
     check_opacity_text(errors, text, worst)
+    check_generators(errors, text, m)
     ids12, gate = check_tests_and_stops(errors, text)
     check_citations(errors, text)
     n = check_map(errors, ids12, gate)

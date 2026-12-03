@@ -35,7 +35,7 @@ Fuori: GUI e interazione (F-POST-08.a.2, M4.e); anteprima a bassa risoluzione, c
 | J0, J0e, J1a | nessuno (documenti, fixture) | nessuno |
 | J0t | nessuno (documento); dipendenza documentale: emendamenti di ADR-03.b §b.14 e di ADR-17.b §b.8 delle slice precedenti nella catena dei gate fusi (H0 di M3.h, K0 di M3.k; punti 36 e 45) | nessuno; parte dopo il ff di H0 e di K0 |
 | J1b | nessuno; servono i testi di C-04 (schema `astro.stars.v1`) e di C-09 (pesi della luminanza) | nessuno |
-| J2, J3, J4, J5a, J5b | tipi di ADR-03 in `image.hpp`, JSON canonico (`json.hpp`): M2, M3.a | M3.a (DONE) |
+| J2, J3, J4, J5a, J5b | tipi di ADR-03 in `image.hpp`, JSON canonico (`json.hpp`): M2, M3.a | M3.a (DONE); per i casi `COVERAGE` e `CHANCOV` di T-M3J-TYPE-01 anche M3.g (lettore di `COVERAGE`, `plans/M3g.md:24`) e M3.d (lettore di `CHANCOV`, T-M3C-VAR-05, `plans/M3d.md:19`) |
 | J2r (solo con L13 P-B) | risoluzione della ricetta (`recipe_graph::resolve`, `node.cpp`): M2 | M3.a (DONE) |
 | J8a, J8b, J10 | registro dei job, store, pianificatore di memoria, suite di conformità, `recipe_graph` con `dag.cycle`: M2, M3.a (BASE) | M3.a (DONE) |
 | J7 | funzione pura del fondo di M3.e (E5 della bozza `M3e.md`), solo il valore (punto 29) | M3.e |
