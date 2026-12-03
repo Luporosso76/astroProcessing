@@ -1121,3 +1121,117 @@ Calcolata con `python3 -S tools/m3h_conti.py` (aritmetica intera; lo script cont
 | ID | Clausola |
 |---|---|
 | T-M3H-MEM-01 | Pianificatore sui casi sa-sz; `stack_frames` = 0 lascia invariati i casi a-f (R3.1), g-o (R3.2), p-z (R2.r), ba-bi (C-01.b-bpm, M3.c), da-dk (M3.d), ea-es (M3.e), fa-fr (M3.f) e ga-gbb (M3.g); i selettori a coppie: stop `resources.planner_input` da ciascun lato; job reale con budget = `W_full` (termina, `whole`) e `W_full` − 1 (passa a `blocks`, termina); a blocchi con budget `B_min` − 1 → stop prima di ogni prenotazione e prima della lettura dei file (picco del pool 0, nessun artefatto), `B_min` → termina con uscita bit-identica a quella con budget ampio, per 1, 2 e 4 worker e per ogni tile; tile ridotto (caso `sg`) bit-identico; trasformazioni con rotazione di 1°, 45° e 90°: finestre a monte entro `R_u·C_u` (osservatore delle letture: nessuna lettura fuori dalle mattonelle della finestra, nessun artefatto a monte residente per intero); senza `scratch` e con quota `Z` − 1: stop; `checkpoint` dichiarato: stop; verifica per buffer con la fixture che satura `q_r`, `N` e la finestra a monte; piano nella provenance |
+
+## Estensione M3.k: piano dei job per pixel
+
+Perimetro dichiarato prima del codice (K0 di M3.k; decisioni L5, L12 e L13 di `docs/decisions/M3k-lacune.md`, punto 78 di `docs/decisions/M3-interfacce.md`; contratto C-09, scritto in K2b). Copre F-RES-03 per i cinque job per pixel di M3.k (`post.balance`, `post.levels`, `post.curve`, `post.asinh`, `post.gamut`; F-POST-02.a, F-POST-04.a, F-POST-06.a.1; unità K11), che hanno lo stesso scheletro: un solo ingresso immagine, un'uscita con la stessa geometria e lo stesso tipo di campione, l'artefatto `clip_map` per gli operatori che clippano, il report del nodo. Residenza intera oppure a blocchi di righe senza alone: il campione d'uscita di un pixel dipende solo dai piani dello stesso pixel, quindi la regola generale dell'alone di «Estensione M3.d» vale con raggio `r = 0` (un blocco per task). La residenza a blocchi non dipende da altre condizioni: usa la lettura a blocchi di `CHANCOV` (D5 di M3.d) e di `COVERAGE` (G10 di M3.g), e `fits_stream_writer` esteso da D5. Il piano si chiude dai soli header (`peek_header`) e dalla ricetta, prima di ogni prenotazione e di ogni lettura di campioni. Non copre: checkpoint e resume (i job non li dichiarano: un checkpoint richiesto è uno stop, sotto «Ingresso»; un job fermato si rilancia come job nuovo); il kernel AVX2 dedicato (codice scalare comune ai due percorsi di ADR-07.a, L13); la funzione di controllo di G-NOISE-NL (funzione pura senza job, C-09); pressione PSI oltre quella già gestita dallo scheduler. K11 conferma o emenda questo testo prima del codice se C-09 cambia un termine del modello.
+
+### Ingresso
+
+Un solo ruolo immagine: un file FITS (uscita di un nodo del progetto o file ammesso dalle righe di M3.k di ADR-03.b §b.14) con layout `mono` o `rgb`, `n_p` piani, data unit `INVALID`, `COVERAGE` e `VARIANCE` se presenti e `CHANCOV` se presente (per `rgb` con varianza, salvo l'eccezione di ADR-17.b §b.4). Uscita: l'immagine trasformata (FITS con al più cinque data unit: primario, `INVALID`, `COVERAGE`, `VARIANCE`, `CHANCOV`), l'artefatto `clip_map` (sotto) per i job che hanno una politica di clipping, il report JSON e il report testuale.
+
+Campo nuovo di `planner_input` che seleziona il modello dei job per pixel: `post_planes` (nome indicativo) = `n_p` ∈ {1, 3}; 0 lascia invariati i modelli esistenti. Con `post_planes` > 0 il pianificatore usa il modello qui sotto, con questi ingressi, tutti nomi indicativi: larghezza e altezza `W`, `H` dall'header; `post_invalid_hdu` = `I` ∈ {0, 1}; `post_variance` = `V` ∈ {0, 1}; `post_coverage` = `Cv` ∈ {0, 1}; `post_channel_block` = `K_c` ∈ {0, 1} (1 solo con `n_p` = 3 e `V` = 1: `CHANCOV` presente nell'ingresso); `post_clip_map` = `Q_m` ∈ {0, 1} (1 per livelli e curva con politica `clip` e per il gamut, dalla ricetta); `b` = |BITPIX| / 8 del primario; `input_peak_bytes` = `P`, picco di lettura del file secondo ADR-03.a, «Limiti», punto 3; `out_sample_bytes` = `E` (4 o 8), uguale al tipo decodificato dell'ingresso; `tile_rows` e worker espliciti facoltativi.
+
+Stop `invalid_input`, `resources.planner_input`: un altro selettore diverso da 0 (`frame_count`, `bpm_sources`, `debayer_radius`, `stars_candidates`, `registration_k`, `resample_out_width`, `stack_frames`; i selettori, otto con `post_planes`, si escludono a vicenda da qualunque lato lo si guardi); un campo della residenza a blocchi della calibrazione diverso dal valore iniziale; `checkpoint` dichiarato; `post_planes` fuori da {0, 1, 3}; un campo `post_*` fuori dal suo dominio o in contraddizione con un altro (sopra); un campo `post_*` diverso da 0 con `post_planes` = 0; `out_sample_bytes` diverso da 4 e 8.
+
+La funzione pura del piano di memoria del registro dei tipi (KM, punto 78: `memory_plan(const recipe_entry&, const std::map<std::string, input_shape>&)`) la riempie K11 per i cinque tipi con lo stesso calcolo che il job usa: ricava questi ingressi dalla ricetta e dall'header, senza leggere i pixel, e restituisce `shared_bytes` = `shared_b(t_min)`, `per_task_bytes` = `per_task_b(t_min)` e `minimum_feasible_bytes` = `B_min`, il minimo fattibile vero della residenza a blocchi (sotto), uguale al valore che lo stop del job scrive nel contesto. Senza `scratch` il minimo vero è `W_min`: lo stop del job lo dice nel contesto (sotto), e il preventivo di M3.r legge dalla configurazione se lo `scratch` c'è.
+
+### Modello
+
+Simboli: `W`, `H`, `S = W·H`, `n_p`, `I`, `V`, `Cv`, `K_c`, `Q_m`, `b`, `P`, `E` come sopra; `C`, `B`, `M` come in R3.1; `t_a` = `tile_rows` esplicito, oppure automatico come in R3.1: `min(64, max(1, ceil(H / (4·C))))`; `t` = righe di un blocco, `T = ceil(H / t)` (in residenza intera `t = t_a`); `D = 2^20` (buffer di lettura dello staging nel `finalize`); `HB_k = 5·(max_header_cards·80 + 2·2880) + (max_header_cards·80 + 2880) = 4 831 680`, limite degli header dell'immagine (cinque HDU) e di `clip_map` (un HDU); costanti del modello, limiti e non misure: `F_t = 2^14` (contatori del report e scalari di un task), `R_rep = 2^16` (report JSON e testuale del nodo). Ogni costante ha un'unità che la conferma leggendo il proprio codice prima di scriverlo e un test che la verifica: `F_t`, `R_rep`, `HB_k`, `D` e `TPL` conferma K11 (strutture del task, report di K10, `encode_fits`, `finalize`); tutte verificate da T-M3K-MEM-01. Un valore che non basta si emenda qui, non si aggira.
+
+```
+K_o        = 1 se n_p = 3 e V = 1, altrimenti 0                    blocco fra canali dell'uscita (ADR-17.b §b.4, §b.7)
+px_in      = n_p·(E + 2 + E·(V + Cv)) + 3·E·K_c                    byte decodificati per pixel dell'ingresso
+px_out     = n_p·(E + 2 + E·(V + Cv)) + 3·E·K_o                    byte per pixel dell'uscita
+A_out      = S·(px_out + 4·n_p·Q_m)                                uscita e clip_map f32
+
+Residenza whole (ingresso e uscita residenti):
+enc        = A_out + HB_k                                          codifica FITS (maggiorazione di R3.1)
+shared_w   = P + A_out + enc + R_rep + M
+W_min      = shared_w + F_t                                        (minimum_feasible_bytes con residenza whole, un worker)
+workers    = esplicito, oppure min(C, T, floor((B − shared_w) / F_t))
+peak       = shared_w + workers·F_t
+
+Residenza blocks (righe d'ingresso a blocchi senza alone, uscita nello staging, tile ridotto sotto budget):
+R_raw      = W·(n_p·(b + 2·I + E·(V + Cv)) + 3·E·K_c)              byte grezzi per riga dei data unit letti
+R_band     = W·px_in                                               byte decodificati per riga
+G          = 1 + I + V + Cv + K_c                                  data unit letti
+G_o        = 2 + V + Cv + K_o + Q_m                                data unit scritti (primario e INVALID sempre)
+in_band    = t·(R_raw + R_band)                                    banda di un blocco
+out_band   = t·W·(px_out + 4·n_p·Q_m)                              banda d'uscita di un task, clip_map compresa
+per_task_b = in_band + out_band + F_t
+TPL        = 2^20 + 2880 + 2·(HB_k + G_o·2880·ceil(8·n_p·W / 2880)) + 50·n_p·W    modello di header di una riga
+shared_b   = in_band + 32·T·(G + G_o) + TPL + R_rep + M + D
+B_min      = min su t ∈ [1, t_a] di shared_b(t) + per_task_b(t)    (minimum_feasible_bytes con residenza blocks; con tile_rows esplicito solo t = t_a)
+t_min      = il più grande t che dà B_min
+tile       = tile_rows esplicito, oppure il più grande t ≤ t_a con shared_b(t) + k·per_task_b(t) ≤ B, k = worker esplicito oppure 1
+workers    = esplicito, oppure min(C, T(tile), floor((B − shared_b(tile)) / per_task_b(tile)))
+peak       = shared_b(tile) + workers·per_task_b(tile)
+Z          = A_out                                                 staging dell'uscita e di clip_map
+```
+
+Conteggio dei buffer che vivono insieme. Residenza intera: l'ingresso decodificato con il picco di lettura (`P`), l'uscita e la mappa (`A_out`), la loro codifica (`enc`), il report e il margine; ogni task tiene solo contatori e scalari. Residenza a blocchi: per ogni task in volo un blocco d'ingresso grezzo e decodificato (`in_band`, un blocco perché `r = 0`), la sua banda d'uscita con la mappa (`out_band`) e i contatori; in comune la banda delle passate del `prepare` (P0 e controlli dei metadati, `in_band`), i digest dei blocchi letti (`32·T·G`) e quelli dei blocchi dello staging (`32·T·G_o`), come in «Estensione M3.g» e «Estensione M3.h», il modello di header, il report, il margine e il buffer del `finalize`. `TPL` conta insieme il modello di header dell'immagine e quello di `clip_map`, che è un file separato: `HB_k` somma i loro header (sei HDU) e `G_o` i loro data unit, nella forma con cui «Estensione M3.h» conta la pila e gli artefatti per ruolo; K11 conferma il termine leggendo `encode_fits` e `fits_stream_writer`. `K_o` conta il blocco d'uscita per ogni `rgb` con varianza: nel solo caso dell'eccezione di ADR-17.b §b.4 (operatore diagonale, ingresso `rgb` non `independent` senza blocco) l'uscita non lo porta e il modello maggiora di `3·E` byte per pixel. Nessun termine cresce con il numero di ingressi (ce n'è uno); il minimo a blocchi cresce con `W` attraverso la banda di una riga e con `H` attraverso i digest: la tabella dà i valori per 1000×1000 e 6000×4000. Il pool impone solo i `pool_buffer`; `TPL`, i digest e il report sono allocazioni contabilizzate nella prenotazione ma non imposte, come in R3.2.
+
+Contatori del report. Ogni task conta, per piano, i casi che il report di C-09 elenca (clipping basso e alto, negativi, fuori intervallo, gamut, pixel invalidi, `result_nonfinite`, rapporti indefiniti) in interi a 64 bit; il report somma i contatori dei task. Fatto: un contatore vale al più `S·n_p < 2^63` e la somma di interi è esatta e indipendente dall'ordine, quindi il report non dipende da `tile_rows`, worker né residenza.
+
+Scelta della residenza e del tile (nel preflight, entrano nella ricetta del job): `whole` con tile `t_a` se `B ≥ W_min`, altrimenti `blocks`, che richiede `scratch`, con il tile più grande che entra: il budget riduce prima il tile, poi i worker (come «Estensione M3.h» e R2.r); un `tile_rows` esplicito fissa il tile. `job_plan.spill` è presente se e solo se la residenza è `blocks`, quindi entra nel `recipe_digest`; la scelta non cambia durante l'esecuzione. Equivalenza: campioni, maschera, coverage, varianza, blocco fra canali, `clip_map` e report sono bit-identici fra `whole` e `blocks`, per ogni `tile_rows` e numero di worker (argomento e limite di «Equivalenza» di R3.2; operatori per pixel con ordine di valutazione fisso, C-09).
+
+### Artefatto `clip_map`
+
+Formato e ruolo (L5 = A, punto 78). Un FITS con il solo HDU primario, `BITPIX = -32`, geometria dell'immagine d'uscita, `NAXIS3` = `n_p` per `rgb` (un piano per piano dell'immagine, stesso ordine), `BUNIT = 'dimensionless'`, valori esattamente 0 (nessun clipping), 1 (componente clippata al limite basso) e 2 (componente clippata al limite alto), nessun HDU `INVALID` né `VARIANCE`. Si scrive con il confine FITS esistente (`encode_fits` in residenza intera, `fits_stream_writer` a blocchi) e si legge con il lettore FITS esistente, come le maschere del punto 55 (b): nessuno scrittore dedicato e nessun formato nuovo in `input_formats()`. Versione del formato (`clip_map_version` = 1) e significato dei valori stanno nei parametri e nella provenance del nodo. Ruolo `clip_map` nei `write_files` del job; lo producono livelli e curva con politica `clip` e il gamut (con `scale_common` il valore 2 non compare: una componente scalata non è clippata, ha derivata non nulla e il report la conta come fuori gamut). Su un pixel invalido dell'immagine il valore è 0: l'invalidità resta nella maschera dell'immagine. Una funzione pura di validazione, scritta da K11 e chiamata da ogni lettore (DN6 di M3.l, R7 di M3.r), controlla layout, geometria uguale a quella dell'immagine di riferimento, `BUNIT`, nessun HDU oltre il primario (quindi nessun `INVALID`, `VARIANCE` né `COVERAGE`) e valori in {0, 1, 2}: un'altra condizione dà `invalid_input`, `post.clip_map`, con il primo motivo nel contesto (T-M3K-JOB-01).
+
+### Stop
+
+Tutti prima di ogni prenotazione e di ogni lettura dei campioni, oltre a quelli di «Ingresso» e a quelli di C-09 campo 10:
+
+- `B < W_min` con `blocks` che richiede `scratch` non dichiarato: `budget`, `sched.job_exceeds_budget`, con `minimum_feasible_bytes` = `W_min` e `residenza_blocchi` = «scratch non dichiarato» nel contesto.
+- `Z` oltre `scratch.quota_bytes`: `budget`, `spill.quota_exceeded`.
+- `B < B_min` (anche in automatico): `budget`, `sched.job_exceeds_budget`, con `minimum_feasible_bytes` = `B_min`, `budget_bytes` e `residenza` = `blocks`.
+- Worker esplicito `k` senza alcun tile che entri (in residenza intera: con `peak > B`): lo stesso stop, con `picco` = il minimo su `t` di `shared_b(t) + k·per_task_b(t)` (in residenza intera `peak`).
+
+Ogni grandezza si calcola con prodotti e somme controllati; oltre 2^64 − 1 lo stop è lo stesso con `non rappresentabile` al posto del valore. Il budget si controlla due volte come in ADR-03.a (dopo il piano dagli header e sul buffer effettivamente letto). Gli stop che dipendono dai dati (politiche `reject` di C-09) arrivano dopo la lettura dei campioni e prima della pubblicazione: lo staging si scarta e nessun artefatto si pubblica (L3 = A).
+
+### Tabella di riferimento
+
+Calcolata con `python3 -S tools/m3k_conti.py` (aritmetica intera; lo script controlla che ogni termine e ogni cella scritti qui coincidano con il calcolato); ingressi del pianificatore dati come numeri, `C` = 4, `E` = 4, `b` = 4, `M` = 1 048 576, `D` = 1 048 576.
+
+- Caso `rgb`: `W` = `H` = 1000, `n_p` = 3, `I` = 1, `V` = 1, `Cv` = 1, `K_c` = 1, `Q_m` = 1, `P` = 110 000 000, `scratch` con quota 100 000 000 salvo dove indicato; `K_o` = 1; `px_in` = 54; `px_out` = 54; `A_out` = 66 000 000; `enc` = 70 831 680; `shared_w` = 247 945 792; `W_min` = 247 962 176; `t` = 63; `T` = 16; `R_raw` = 54 000; `R_band` = 54 000; `G` = 5; `G_o` = 6; `in_band` = 6 804 000; `out_band` = 4 158 000; `per_task_b` = 10 978 384; `TPL` = 11 175 856; `shared_b` = 20 148 176; `t_min` = 1; `B_min` = 13 988 928; `Z` = 66 000 000.
+- Caso `rgb`, `tile_rows` 1: come il caso `rgb`; `K_o` = 1; `px_in` = 54; `px_out` = 54; `A_out` = 66 000 000; `enc` = 70 831 680; `shared_w` = 247 945 792; `W_min` = 247 962 176; `t` = 1; `T` = 1000; `R_raw` = 54 000; `R_band` = 54 000; `G` = 5; `G_o` = 6; `in_band` = 108 000; `out_band` = 66 000; `per_task_b` = 190 384; `TPL` = 11 175 856; `shared_b` = 13 798 544; `t_min` = 1; `B_min` = 13 988 928; `Z` = 66 000 000.
+- Caso `mono` senza varianza: `W` = `H` = 1000, `n_p` = 1, `I` = 1, `V` = 0, `Cv` = 0, `K_c` = 0, `Q_m` = 0, `P` = 10 000 000, `scratch` con quota 100 000 000; `K_o` = 0; `px_in` = 6; `px_out` = 6; `A_out` = 6 000 000; `enc` = 10 831 680; `shared_w` = 27 945 792; `W_min` = 27 962 176; `t` = 63; `T` = 16; `R_raw` = 6000; `R_band` = 6000; `G` = 2; `G_o` = 2; `in_band` = 756 000; `out_band` = 378 000; `per_task_b` = 1 150 384; `TPL` = 10 799 376; `shared_b` = 13 720 112; `t_min` = 2; `B_min` = 13 102 448; `Z` = 6 000 000.
+- Caso `osc`: pila `rgb` 6000×4000 con varianza, coverage e blocco (l'uscita di M3.h del caso `osc` di «Estensione M3.h»), `n_p` = 3, `I` = 1, `V` = 1, `Cv` = 1, `K_c` = 1, `Q_m` = 1, `P` = 2 600 000 000, `scratch` con quota 4 000 000 000; `K_o` = 1; `px_in` = 54; `px_out` = 54; `A_out` = 1 584 000 000; `enc` = 1 588 831 680; `shared_w` = 5 773 945 792; `W_min` = 5 773 962 176; `t` = 64; `T` = 63; `R_raw` = 324 000; `R_band` = 324 000; `G` = 5; `G_o` = 6; `in_band` = 41 472 000; `out_band` = 25 344 000; `per_task_b` = 66 832 384; `TPL` = 13 342 816; `shared_b` = 56 999 680; `t_min` = 1; `B_min` = 18 621 888; `Z` = 1 584 000 000.
+- Caso `osc`, `tile_rows` 1: come il caso `osc`; `K_o` = 1; `px_in` = 54; `px_out` = 54; `A_out` = 1 584 000 000; `enc` = 1 588 831 680; `shared_w` = 5 773 945 792; `W_min` = 5 773 962 176; `t` = 1; `T` = 4000; `R_raw` = 324 000; `R_band` = 324 000; `G` = 5; `G_o` = 6; `in_band` = 648 000; `out_band` = 396 000; `per_task_b` = 1 060 384; `TPL` = 13 342 816; `shared_b` = 17 561 504; `t_min` = 1; `B_min` = 18 621 888; `Z` = 1 584 000 000.
+
+Budget dei casi di prova: `B_ref` = 8 GiB = 8 589 934 592 byte, lo stesso di «Estensione M3.h» (budget dei casi, non limite del prodotto). La pila `osc` sta in residenza intera in `B_ref` (caso `km`).
+
+| Caso | B | Variante | Atteso |
+|---|---|---|---|
+| ka | 247 962 176 | — | `whole`, `t` 63, `T` 16, workers 1, `peak` 247 962 176 |
+| kb | 247 962 175 | — | `blocks`, `t` 63, `T` 16, workers 4, `peak` 64 061 712 |
+| kc | 13 988 928 | — | `blocks`, `t` 1, `T` 1000, workers 1, `peak` 13 988 928 |
+| kd | 13 988 927 | — | stop, `minimum_feasible_bytes` 13 988 928 |
+| ke | 247 962 175 | senza `scratch` | stop, `minimum_feasible_bytes` 247 962 176, «scratch non dichiarato» |
+| kf | 13 988 928 | quota 65 999 999 | stop `spill.quota_exceeded` |
+| kg | 13 988 928 | workers 2 espliciti | stop, `peak` 14 179 312 |
+| kh | 536 870 912 | — | `whole`, `t` 63, `T` 16, workers 4, `peak` 248 011 328 |
+| ki | 31 126 560 | `tile_rows` 1 | `blocks`, `t` 1, `T` 1000, workers 4, `peak` 14 560 080 |
+| kj | 31 126 559 | — | `blocks`, `t` 62, `T` 17, workers 1, `peak` 30 844 912 |
+| kk | 27 962 176 | `mono` senza varianza | `whole`, `t` 63, `T` 16, workers 1, `peak` 27 962 176 |
+| kl | 13 102 447 | `mono` senza varianza | stop, `minimum_feasible_bytes` 13 102 448 |
+| km | 8 589 934 592 | `osc` | `whole`, `t` 64, `T` 63, workers 4, `peak` 5 774 011 328 |
+| kn | 5 773 962 175 | `osc` | `blocks`, `t` 64, `T` 63, workers 4, `peak` 324 329 216 |
+| ko | 18 621 887 | `osc`, `tile_rows` 1 | stop, `minimum_feasible_bytes` 18 621 888 |
+| kp | 536 870 912 | `checkpoint` dichiarato | stop `invalid_input`, `resources.planner_input` |
+| kq | 536 870 912 | `frame_count` 1 | stop `invalid_input`, `resources.planner_input` |
+| kr | 536 870 912 | `stack_frames` 8 | stop `invalid_input`, `resources.planner_input` |
+| ks | 536 870 912 | `post_planes` 2 | stop `invalid_input`, `resources.planner_input` |
+| kt | 536 870 912 | `post_channel_block` 1 e `post_planes` 1 | stop `invalid_input`, `resources.planner_input` |
+| ku | 536 870 912 | `post_channel_block` 1 e `post_variance` 0 | stop `invalid_input`, `resources.planner_input` |
+| kv | 536 870 912 | `post_planes` 0 e `post_variance` 1 | stop `invalid_input`, `resources.planner_input` |
+| kw | 536 870 912 | `out_sample_bytes` 16 | stop `invalid_input`, `resources.planner_input` |
+
+#### Test M3.k
+
+| ID | Clausola |
+|---|---|
+| T-M3K-MEM-01 | Pianificatore sui casi ka-kw; `post_planes` = 0 lascia invariati i casi a-f (R3.1), g-o (R3.2), p-z (R2.r), ba-bi (C-01.b-bpm, M3.c), da-dk (M3.d), ea-es (M3.e), fa-fr (M3.f), ga-gbb (M3.g) e sa-sz (M3.h); i selettori a coppie: stop `resources.planner_input` da ciascun lato; per ognuno dei cinque tipi, job reale con budget `W_min` (termina, `whole`) e `W_min` − 1 (passa a `blocks`, termina); a blocchi il tile scelto dal budget (il più grande che entra, casi kc e kj), e con budget `B_min` − 1 → stop prima di ogni prenotazione e prima della lettura del file (picco del pool 0, nessun artefatto), `B_min` → termina con uscita, `clip_map` e report bit-identici a quelli con budget ampio, per 1, 2 e 4 worker e `tile_rows` ∈ {1, 7, 64}; senza `scratch` e con quota `Z` − 1: stop; `checkpoint` dichiarato: stop; il minimo restituito dalla funzione pura del campo di KM, senza leggere i pixel, coincide con il `minimum_feasible_bytes` del contesto dello stop; ingresso `mono` senza varianza: valori della riga «`mono` senza varianza»; piano nella provenance |
