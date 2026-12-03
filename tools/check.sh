@@ -2,7 +2,7 @@
 # Controllo di consegna a passi. Senza argomenti esegue tutti i passi in ordine.
 # Uso: tools/check.sh [--step <passo>] [--shard K/N]   (--shard solo con --step test)
 #      tools/check.sh --list-steps | --selftest | --help
-# Passi: build, test, labels, lint, conti, trace, evidence. Il passo `conti` lancia ogni script dei conti e dei protocolli di tools/: un'uscita non nulla lo rende rosso. Il passo `test` a shard (K/N) tiene ogni comando sotto i 600 s;
+# Passi: build, test, labels, lint, conti, conti-psf, trace, evidence. `conti` lancia gli script dei conti e dei protocolli di tools/, `conti-psf` solo c04_psf (lungo): un'uscita non nulla li rende rossi. Il passo `test` a shard (K/N) tiene ogni comando sotto i 600 s;
 # trace ed evidence uniscono gli shard in tmp/dev-junit.xml solo se completi e coerenti (tools/check_shards.py).
 # Uscita: 0 verde, 1 controllo rosso, 2 uso errato.
 set -euo pipefail
@@ -10,7 +10,7 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
-steps=(build test labels lint conti trace evidence)
+steps=(build test labels lint conti conti-psf trace evidence)
 
 usage_error() {
   echo "check: $1" >&2
@@ -29,7 +29,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --help|-h)
       echo "Uso: tools/check.sh [--step <passo>] [--shard K/N]; senza argomenti esegue tutti i passi in ordine."
-      echo "Passi: ${steps[*]} (conti: script dei conti e dei protocolli di tools/). --shard K/N (solo con --step test): parte K di N della suite fast, junit tmp/dev-junit.K-of-N.xml."
+      echo "Passi: ${steps[*]} (conti: script dei conti e dei protocolli di tools/; conti-psf: solo c04_psf). --shard K/N (solo con --step test): parte K di N della suite fast, junit tmp/dev-junit.K-of-N.xml."
       echo "trace ed evidence uniscono gli shard in tmp/dev-junit.xml se completi. Altro: --list-steps, --selftest."
       exit 0 ;;
     --list-steps) printf '%s\n' "${steps[@]}"; exit 0 ;;
@@ -43,7 +43,7 @@ while [ $# -gt 0 ]; do
         # shellcheck disable=SC2086
         out="$("$0" $bad 2>&1)" || status=$?
         [ "$status" -eq 2 ] || { echo "check selftest fallito: «$bad» doveva uscire con 2, uscita $status" >&2; exit 1; }
-        printf '%s\n' "$out" | grep -q '^passi: build test labels lint conti trace evidence$' \
+        printf '%s\n' "$out" | grep -q '^passi: build test labels lint conti conti-psf trace evidence$' \
           || { echo "check selftest fallito: «$bad» senza elenco dei passi" >&2; exit 1; }
       done
       python3 -S tools/check_shards.py selftest
@@ -120,12 +120,13 @@ step_lint() {
 }
 
 # Conti e controlli dei protocolli: ogni script esce 0 solo se i numeri scritti nei documenti coincidono con quelli calcolati.
-# c04_psf supera i 280 s: il passo `conti` sta sotto i 600 s solo se lanciato da solo (`--step conti`).
-conti_scripts=(adr10_wcs_conti c04_numerics c04_psf c06_conti check_demosaic_weights check_m3d_protocol
+# c04_psf sta in un passo a parte (`conti-psf`) per tenere ogni comando sotto i 600 s.
+conti_scripts=(adr10_wcs_conti c04_numerics c06_conti c11_conti check_demosaic_weights check_m3d_protocol
                check_m3f_protocol check_m3h_protocol m3f_conti m3g_conti m3h_conti m3k_conti)
-step_conti() {
+
+run_conti() {
   local script conti_status failed=0
-  for script in "${conti_scripts[@]}"; do
+  for script in "$@"; do
     conti_status=0
     python3 -S "tools/$script.py" > /dev/null || conti_status=$?
     if [ "$conti_status" -ne 0 ]; then
@@ -136,6 +137,14 @@ step_conti() {
     fi
   done
   [ "$failed" -eq 0 ] || exit 1
+}
+
+step_conti() {
+  run_conti "${conti_scripts[@]}"
+}
+
+step_conti_psf() {
+  run_conti c04_psf
 }
 
 # Se esistono shard li unisce (con gli elenchi `ctest -N -I K,,N`, perché ctest aggiunge a ogni shard le fixture di setup) in tmp/dev-junit.xml (errore se incompleti o incoerenti). Con "require" l'assenza di
@@ -216,9 +225,9 @@ step_evidence() {
 }
 
 if [ -n "$step" ]; then
-  "step_$step"
+  "step_${step//-/_}"
 else
   for s in "${steps[@]}"; do
-    "step_$s"
+    "step_${s//-/_}"
   done
 fi
