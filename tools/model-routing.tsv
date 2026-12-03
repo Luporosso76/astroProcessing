@@ -3,7 +3,7 @@
 # Colonne: unità, modello dei test, modello del codice. I ruoli arb-tests e arb-code seguono tests e code.
 # Ruoli senza unità: mech (passi meccanici: lanciare script, mutazioni, rinomine, record) = haiku;
 # infra (lavoro ordinario fuori dalle verità: strumenti, librerie, indagini) = sonnet.
-# Review: Argon via tools/review.sh se utilizzabile; altrimenti agente separato, modello e definizione di «complessa» in AGENTS.md, «Delega e review».
+# Review: Neon via tools/review.sh se utilizzabile; altrimenti agente separato, modello e definizione di «complessa» in AGENTS.md, «Delega e review».
 U4	sonnet	sonnet
 U5	sonnet	sonnet
 U6	opus	opus

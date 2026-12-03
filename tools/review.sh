@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # Review indipendente. Uso: tools/review.sh [--worktree <percorso>] <slug> <file-fatti.md>
-# Revisore (AGENTS.md, "Delega e review"): il solo Gemini 4 Argon (High) via `agy` in modalità plan e sandbox.
+# Revisore (AGENTS.md, "Delega e review"): il solo Gemini 4 Neon (High) via `agy` in modalità plan e sandbox.
 # Ordine: argomenti e slug (2), tetto dei giri (3), istantanea/delta e file del prompt (tmp/review-<slug>.prompt), poi il
-# controllo di Argon. Se Argon non è utilizzabile (`agy` assente dal PATH, `agy models` fallito o senza Argon, `agy -p`
+# controllo di Neon. Se Neon non è utilizzabile (`agy` assente dal PATH, `agy models` fallito o senza Neon, `agy -p`
 # uscito con errore, uscita che non è una review valida) lo strumento esce con 4 senza ripiegare su nulla, stampando il
 # file del prompt e il percorso .omc/artifacts/ask/review-<slug>-claude-<AAAAMMGG>.md in cui il coordinatore salva
 # l'artefatto dell'agente.
-# Un artefatto esiste con questo schema di nomi solo se è una review valida: l'uscita di Argon va prima in
-# tmp/review-<slug>-argon.partial.md e passa al nome definitivo solo se supera il giudizio; altrimenti resta lì.
+# Un artefatto esiste con questo schema di nomi solo se è una review valida: l'uscita di Neon va prima in
+# tmp/review-<slug>-neon.partial.md e passa al nome definitivo solo se supera il giudizio; altrimenti resta lì.
 # Se un file di destinazione dello schema esiste già lo strumento esce con 2: nessuna sovrascrittura.
-# Il giro 2 richiede l'istantanea e un artefatto valido del giro 1 (qualunque revisore).
+# Il giro 2 richiede l'istantanea e un artefatto valido del giro 1 (qualunque revisore: -neon-, -claude- e i -argon- storici).
 # Il file di fatti, se relativo, è relativo alla cartella da cui si lancia lo strumento.
 # Il prompt è il template fisso più il file di fatti dell'unità (ID, contratto, log): niente giudizi dell'autore.
-# Il log del revisore va in tmp/review-<slug>-argon.log; a video solo il percorso dell'artefatto e il verdetto.
+# Il log del revisore va in tmp/review-<slug>-neon.log; a video solo il percorso dell'artefatto e il verdetto.
 # Il revisore legge e basta: se durante la review cambia lo stato di git (file tracciati o nuovi), uscita 2.
 # Verdetto: l'ultima riga non vuota dell'artefatto inizia con "Verdetto: PASS|FAIL"; tutte le occorrenze di
 # "Verdetto: PASS|FAIL" nell'artefatto (anche a metà riga, per le code ripetute dal revisore) devono concordare.
@@ -29,7 +29,7 @@
 # Criterio: FAIL se c'è almeno un rilievo BLOCCANTE o MED, PASS solo con LOW o senza rilievi; un verdetto che
 # contraddice i rilievi (PASS con BLOCCANTE/MED, FAIL con soli LOW) è incoerente (uscita 2).
 # Uscita: 0 PASS, 1 FAIL, 2 errore del revisore, artefatto incoerente o argomenti non validi, 3 limite di giri raggiunto,
-# 4 Argon non utilizzabile (la review passa al coordinatore, vedi il messaggio di uscita). `--reviewer` non esiste: uscita 2.
+# 4 Neon non utilizzabile (la review passa al coordinatore, vedi il messaggio di uscita). `--reviewer` non esiste: uscita 2.
 set -euo pipefail
 
 start_pwd="$PWD"
@@ -248,31 +248,31 @@ if [ "${1:-}" = "--selftest" ]; then
   [ "$rc" -eq 2 ] || fail "errore di git diverso da 'non è un repository' ignorato (uscita $rc, attesa 2)"
   wt_expect "errore di git diverso da 'non è un repository' in --worktree" 2 "rev-parse fallito" "$d/badgit"
   GIT_CEILING_DIRECTORIES="$rootp/tmp" check_start_dir "$plain" || fail "cartella fuori da ogni repository rifiutata"
-  # Argon non utilizzabile: `agy` finto in testa al PATH, due varianti.
+  # Neon non utilizzabile: `agy` finto in testa al PATH, due varianti.
   mkdir -p "$d/bin"
   mkdir -p "$ask"
-  no_argon() { # etichetta corpo-di-agy
+  no_neon() { # etichetta corpo-di-agy
     local rc=0 out
     printf '#!/usr/bin/env bash\n%s\n' "$2" > "$d/bin/agy"; chmod +x "$d/bin/agy"
     out="$(PATH="$d/bin:$PATH" bash "$root/tools/review.sh" "$sk-round1" "$root/tools/review-template.md" 2>&1)" || rc=$?
     [ "$rc" -eq 4 ] || fail "$1: uscita $rc, attesa 4: $out"
-    case "$out" in *"Argon non utilizzabile"*"tmp/review-$sk-round1.prompt"*"review-$sk-round1-claude-"*"AGENTS.md"*) ;; *) fail "$1: messaggio inatteso: $out" ;; esac
+    case "$out" in *"Neon non utilizzabile"*"tmp/review-$sk-round1.prompt"*"review-$sk-round1-claude-"*"AGENTS.md"*) ;; *) fail "$1: messaggio inatteso: $out" ;; esac
     [ -d "$root/tmp/review-snap/$sk-round1" ] || fail "$1: istantanea non creata"
     [ -s "$root/tmp/review-$sk-round1.prompt" ] || fail "$1: file del prompt non creato"
     if compgen -G "$ask/review-$sk-round1-*" > /dev/null; then fail "$1: artefatto di review creato"; fi
     [ "${3:-}" = keep ] || clean_fake
   }
-  no_argon "Argon non elencato" 'echo "altro-modello  x"'
-  no_argon "agy models fallisce" 'echo "login scaduto" >&2; exit 1'
+  no_neon "Neon non elencato" 'echo "altro-modello  x"'
+  no_neon "agy models fallisce" 'echo "login scaduto" >&2; exit 1'
   # `agy -p` fallisce dopo l'avvio: uscita 4, nessun artefatto nello schema, parziale in tmp/.
-  printf '#!/usr/bin/env bash\nif [ "$1" = models ]; then echo "gemini-4-argon-high x"; else echo boom >&2; exit 3; fi\n' > "$d/bin/agy"
+  printf '#!/usr/bin/env bash\nif [ "$1" = models ]; then echo "gemini-4-neon-high x"; else echo boom >&2; exit 3; fi\n' > "$d/bin/agy"
   rc=0; out="$(PATH="$d/bin:$PATH" bash "$root/tools/review.sh" "$sk-round1" "$root/tools/review-template.md" 2>&1)" || rc=$?
   [ "$rc" -eq 4 ] || fail "agy -p fallito: uscita $rc, attesa 4: $out"
   if compgen -G "$ask/review-$sk-round1-*" > /dev/null; then fail "agy -p fallito: artefatto nello schema creato"; fi
-  [ -e "$root/tmp/review-$sk-round1-argon.partial.md" ] || fail "agy -p fallito: parziale assente da tmp/"
+  [ -e "$root/tmp/review-$sk-round1-neon.partial.md" ] || fail "agy -p fallito: parziale assente da tmp/"
   clean_fake
   # giro 2: serve un artefatto valido del giro 1.
-  no_argon "giro 1 per il giro 2" 'echo "altro-modello  x"' keep
+  no_neon "giro 1 per il giro 2" 'echo "altro-modello  x"' keep
   r2() { local rc=0; PATH="$d/bin:$PATH" bash "$root/tools/review.sh" "$sk-round2" "$root/tools/review-template.md" > /dev/null 2>&1 || rc=$?; printf '%s' "$rc"; }
   [ "$(r2)" -eq 2 ] || fail "giro 2 senza artefatto del giro 1: uscita attesa 2"
   printf 'rumore senza verdetto\n' > "$ask/review-$sk-round1-claude-19990101.md"
@@ -280,11 +280,17 @@ if [ "${1:-}" = "--selftest" ]; then
   printf '[LOW] a — b — c\nVerdetto: PASS\n' > "$ask/review-$sk-round1-claude-19990101.md"
   [ "$(r2)" -eq 4 ] || fail "giro 2 con artefatto valido: uscita attesa 4"
   [ -f "$root/tmp/review-delta-$sk-round2.diff" ] || fail "giro 2: delta non creato"
+  rm -f -- "$ask/review-$sk-round1-claude-19990101.md"
+  printf '[LOW] a — b — c\nVerdetto: PASS\n' > "$ask/review-$sk-round1-neon-19990101.md"
+  [ "$(r2)" -eq 4 ] || fail "giro 2 con artefatto -neon- valido: uscita attesa 4"
+  rm -f -- "$ask/review-$sk-round1-neon-19990101.md"
+  printf '[LOW] a — b — c\nVerdetto: PASS\n' > "$ask/review-$sk-round1-argon-19990101.md"
+  [ "$(r2)" -eq 4 ] || fail "giro 2 con artefatto storico -argon- valido: uscita attesa 4"
   clean_fake
   rc=0; PATH="$d/bin:$PATH" bash "$root/tools/review.sh" "$sk-round3" "$root/tools/review-template.md" > /dev/null 2>&1 || rc=$?
-  [ "$rc" -eq 3 ] || fail "round3 senza Argon: uscita $rc, attesa 3"
+  [ "$rc" -eq 3 ] || fail "round3 senza Neon: uscita $rc, attesa 3"
   rc=0; PATH="$d/bin:$PATH" bash "$root/tools/review.sh" "$sk" "$root/tools/review-template.md" > /dev/null 2>&1 || rc=$?
-  [ "$rc" -eq 2 ] || fail "slug senza giro senza Argon: uscita $rc, attesa 2"
+  [ "$rc" -eq 2 ] || fail "slug senza giro senza Neon: uscita $rc, attesa 2"
   rc=0; out="$(bash "$root/tools/review.sh" --reviewer claude selftest-round1 "$root/tools/review-template.md" 2>&1)" || rc=$?
   [ "$rc" -eq 2 ] && case "$out" in *"--reviewer non ammesso"*) true ;; *) false ;; esac \
     || fail "--reviewer claude non rifiutato con uscita 2 (uscita $rc): $out"
@@ -300,7 +306,7 @@ dprefix=""
 worktree_opt=0
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    --reviewer) echo "--reviewer non ammesso: il solo revisore dello strumento è Argon; senza Argon vale AGENTS.md, «Delega e review»" >&2; exit 2 ;;
+    --reviewer) echo "--reviewer non ammesso: il solo revisore dello strumento è Neon; senza Neon vale AGENTS.md, «Delega e review»" >&2; exit 2 ;;
     --worktree) [ "$#" -ge 2 ] || { echo "$usage" >&2; exit 2; }; wt="$(resolve_worktree "$2")" || exit 2; dprefix="$root/"; worktree_opt=1; shift 2 ;;
     *) break ;;
   esac
@@ -335,10 +341,10 @@ if [ "${#round}" -gt 2 ] || [ "$round" -gt 2 ]; then
 fi
 unit="${slug%-*}"
 today="$(date +%Y%m%d)"
-log="tmp/review-${slug}-argon.log"
-out=".omc/artifacts/ask/review-${slug}-argon-${today}.md"
+log="tmp/review-${slug}-neon.log"
+out=".omc/artifacts/ask/review-${slug}-neon-${today}.md"
 agent_out=".omc/artifacts/ask/review-${slug}-claude-${today}.md"
-partial="tmp/review-${slug}-argon.partial.md"
+partial="tmp/review-${slug}-neon.partial.md"
 for f in "$out" "$agent_out"; do
   [ ! -e "$f" ] || { echo "artefatto già presente: $f (nessuna sovrascrittura)" >&2; exit 2; }
 done
@@ -375,30 +381,30 @@ Sei in sola lettura: leggi file ed esegui solo comandi che non modificano nulla 
 review come risposta finale, senza creare file."
 printf '%s\n' "$prompt" > "$pf"
 
-argon_model="gemini-4-argon-high"
-# argon_unavailable <riga>: uscita 4 dopo la preparazione. Nessun ripiego: la review passa al coordinatore.
-argon_unavailable() {
-  echo "Argon non utilizzabile: $1" >&2
+neon_model="gemini-4-neon-high"
+# neon_unavailable <riga>: uscita 4 dopo la preparazione. Nessun ripiego: la review passa al coordinatore.
+neon_unavailable() {
+  echo "Neon non utilizzabile: $1" >&2
   echo "prompt pronto: $pf" >&2
   echo "artefatto da salvare: $agent_out" >&2
   echo "regola: AGENTS.md, «Delega e review»" >&2
   exit 4
 }
-command -v agy >/dev/null || argon_unavailable "agy non trovato nel PATH"
+command -v agy >/dev/null || neon_unavailable "agy non trovato nel PATH"
 mrc=0
 models_out="$(timeout 120 agy models < /dev/null 2>&1)" || mrc=$?
 if [ "$mrc" -ne 0 ]; then
-  argon_unavailable "'agy models' uscita $mrc$([ "$mrc" -ne 124 ] || echo " (timeout)"): $(awk 'NF {l=$0} END {print l}' <<< "$models_out")"
+  neon_unavailable "'agy models' uscita $mrc$([ "$mrc" -ne 124 ] || echo " (timeout)"): $(awk 'NF {l=$0} END {print l}' <<< "$models_out")"
 fi
-if ! grep -q "^${argon_model}[[:space:]]" <<< "$models_out"; then
-  argon_unavailable "$argon_model assente da 'agy models'"
+if ! grep -q "^${neon_model}[[:space:]]" <<< "$models_out"; then
+  neon_unavailable "$neon_model assente da 'agy models'"
 fi
 
 watch=("$wt")
 [ "$wt" = "$rootp" ] || watch+=("$rootp")
 before=(); for w in "${watch[@]}"; do st="$(git_state "$w")" || { echo "stato di git non leggibile in $w" >&2; exit 2; }; before+=("$st"); done
 rc=0
-( cd "$wt" && TMPDIR="$root/tmp" timeout 3600 agy -p "$prompt" --model "$argon_model" --mode plan --sandbox --print-timeout 3500s \
+( cd "$wt" && TMPDIR="$root/tmp" timeout 3600 agy -p "$prompt" --model "$neon_model" --mode plan --sandbox --print-timeout 3500s \
   --log-file "$root/$log" < /dev/null > "$root/$partial" 2>> "$root/$log" ) || rc=$?
 for i in "${!watch[@]}"; do
   after="$(git_state "${watch[$i]}")" || { echo "stato di git non leggibile in ${watch[$i]}" >&2; exit 2; }
@@ -408,12 +414,12 @@ for i in "${!watch[@]}"; do
   }
 done
 if [ "$rc" -ne 0 ]; then
-  argon_unavailable "agy uscita $rc$([ "$rc" -ne 124 ] || echo " (timeout)"), parziale: $partial, log: $log; ultima riga: $(awk 'NF {l=$0} END {print l}' "$root/$log" 2>/dev/null)"
+  neon_unavailable "agy uscita $rc$([ "$rc" -ne 124 ] || echo " (timeout)"), parziale: $partial, log: $log; ultima riga: $(awk 'NF {l=$0} END {print l}' "$root/$log" 2>/dev/null)"
 fi
 vrc=0
 judge "$partial" > /dev/null || vrc=$?
 if [ "$vrc" -ne 0 ]; then
-  argon_unavailable "uscita di Argon non valida come review (parziale: $partial, log: $log)"
+  neon_unavailable "uscita di Neon non valida come review (parziale: $partial, log: $log)"
 fi
 mv -- "$partial" "$out"
 echo "artefatto: $out"
