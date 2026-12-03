@@ -377,8 +377,9 @@ def stats():
     u32 = Fraction(1, 2**24)
     rho_err = (1 + g_sum) * (1 + u32) / ((1 - g_sum) * (1 - u32)) - 1
     lam_ok = rho_err < eps
-    # Bias con pesi stimati dagli stessi frame: K ≥ ((z_{1−α/2} + z_{1−β}) / (√P·δ))², P = 10 000, δ = 0,01.
-    k_bias = math.ceil(((inv_norm_upper(1e-3 / 2) + inv_norm_upper(1e-3)) / (math.sqrt(10000) * 0.01)) ** 2)
+    # Bias con pesi stimati dagli stessi frame: K ≥ ((z_{1−α/16} + z_{1−β}) / (√P·δ))², P = 10 000, δ = 0,01,
+    # Bonferroni sulle m = 8 statistiche di T-M3H-BIAS-01.
+    k_bias = math.ceil(((inv_norm_upper(1e-3 / 16) + inv_norm_upper(1e-3)) / (math.sqrt(10000) * 0.01)) ** 2)
     return {"p0": p0, "alts": alts, "a": a, "b": b, "miss": miss, "t_ex": t_ex, "miss10_div": miss10_div,
             "nea": err, "loss": err * err / (1 - err) ** 2,
             "inert": {kap: first_non_inert(kap) for kap in (2.0, 2.5, 3.0, 3.5, 4.0)},
@@ -525,8 +526,12 @@ def check_c07(errors, st):
     if ln and ("al più 16 MiB" not in ln or "al più 256 operazioni f64" not in ln or L_TAB != 2**24):
         errors.append(f"{C07}: §6.6.1, tetto di costo diverso da quello di ADR-06")
     ln = unique_line(errors, C07, text, "- **SNR e bias** (T-M3H-SNR-01")
-    if ln and f"cioè `K = {st['k_bias']}` realizzazioni con `P = 10 000`" not in ln:
-        errors.append(f"{C07}: §9.2, K del test dei pesi stimati diverso da {st['k_bias']}")
+    if ln and (f"cioè `K = {st['k_bias']}` realizzazioni con `P = 10 000`" not in ln or "`m = 8` statistiche" not in ln
+               or ln.count("z_{1−α/16}") != 2):
+        errors.append(f"{C07}: §9.2, K o quantile del test dei pesi stimati diversi da {st['k_bias']}, z_(1−α/16)")
+    ln = unique_line(errors, C07, text, "| T-M3H-BIAS-01 | H1, H10 |")
+    if ln and f"(`K = {st['k_bias']}`, `slow`)" not in ln:
+        errors.append(f"{C07}: §12, K del controllo di T-M3H-BIAS-01 diverso da {st['k_bias']}")
     nm = st["nmax"]
     for label, rotn, key in (("`osc`, `rgb` 6000×4000 con varianza", "1°", "osc"), ("`osc`, `rgb` 6000×4000 con varianza", "45°", "osc45"),
                              ("`osc`, `rgb` 6000×4000 con varianza", "90°", "osc90"), ("`pub`, mono 1030×1030 con varianza", "0°", "pub"),
