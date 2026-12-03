@@ -322,3 +322,7 @@ Scelte dell'autore della fixture `FIX-SYN-CAL-08` (generatore, `tests/fixtures/s
 12. `flat.bias` dyadic non esatto sui pixel con `d > 0`, con l'insieme esatto esposto come `flat_bias_exact(scene)`, valido solo con la regione standard (con ogni altra regione si rifiuta): un `Fc` potenza di due con `0 < t_F d` e `β⁺ < 1` non esiste (premessa in C-01.b §9).
 13. Master della scena RAW interi in [0, white]: sono valori che un decoder produce, con gli stessi campioni della scena FITS.
 14. Light RAW mono rifiutato: il decoder produce solo CFA.
+
+## Decisioni dell'unità C5
+
+1. Limite dichiarato: con `noise_model` su un membro della catena del flat, un passo non rappresentabile ferma con `var.plane_values` invece di `result_nonfinite`; la correzione tocca `prepare_flat_b` di C4 (DI-M3 115 e).
