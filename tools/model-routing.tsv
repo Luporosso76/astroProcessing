@@ -1,4 +1,4 @@
-# Modello per unità e ruolo (fonte: plans/M3a.md e plans/M3b.md, tabelle «Modelli per unità» dei piani di slice e decisioni di docs/decisions/M3-interfacce.md; AGENTS.md, «Delega e review»).
+# Modello per unità e ruolo (fonte: plans/M3a.md, plans/M3b.md e plans/M3c.md, tabelle «Modelli per unità» dei piani di slice e decisioni di docs/decisions/M3-interfacce.md; AGENTS.md, «Delega e review»).
 # La tabella dà il modello di ogni delega lanciata come agente sull'abbonamento, con il modello esplicito.
 # Colonne: unità, modello dei test, modello del codice. I ruoli arb-tests e arb-code seguono tests e code.
 # Ruoli senza unità: mech (passi meccanici: lanciare script, mutazioni, rinomine, record) = haiku;
@@ -33,3 +33,22 @@ B16	sonnet	sonnet
 B17	sonnet	sonnet
 S2c	sonnet	sonnet
 E8t	opus	opus
+C0b	opus	opus
+C2a	opus	opus
+C2b	opus	opus
+C3	sonnet	sonnet
+C4	opus	opus
+C4v	sonnet	sonnet
+C5	opus	opus
+C6	opus	opus
+C7	sonnet	sonnet
+C8	sonnet	sonnet
+C9r	sonnet	sonnet
+C9	opus	opus
+C10	opus	opus
+C11a	opus	opus
+C11b	sonnet	sonnet
+C12	sonnet	sonnet
+C13	sonnet	sonnet
+# Deviazione dichiarata (DI-M3 punto 98): E0c di M3.e, sezione G-PSF di C-04, autore Fable dopo tre giri di Opus senza chiusura.
+M3e-E0c	fable	fable

@@ -2,7 +2,7 @@
 # Controllo di consegna a passi. Senza argomenti esegue tutti i passi in ordine.
 # Uso: tools/check.sh [--step <passo>] [--shard K/N]   (--shard solo con --step test)
 #      tools/check.sh --list-steps | --selftest | --help
-# Passi: build, test, labels, lint, trace, evidence. Il passo `test` a shard (K/N) tiene ogni comando sotto i 600 s;
+# Passi: build, test, labels, lint, conti, conti-psf, trace, evidence. `conti` lancia gli script dei conti e dei protocolli di tools/, `conti-psf` solo c04_psf (lungo): un'uscita non nulla li rende rossi. Il passo `test` a shard (K/N) tiene ogni comando sotto i 600 s;
 # trace ed evidence uniscono gli shard in tmp/dev-junit.xml solo se completi e coerenti (tools/check_shards.py).
 # Uscita: 0 verde, 1 controllo rosso, 2 uso errato.
 set -euo pipefail
@@ -10,7 +10,7 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
-steps=(build test labels lint trace evidence)
+steps=(build test labels lint conti conti-psf trace evidence)
 
 usage_error() {
   echo "check: $1" >&2
@@ -29,7 +29,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --help|-h)
       echo "Uso: tools/check.sh [--step <passo>] [--shard K/N]; senza argomenti esegue tutti i passi in ordine."
-      echo "Passi: ${steps[*]}. --shard K/N (solo con --step test): parte K di N della suite fast, junit tmp/dev-junit.K-of-N.xml."
+      echo "Passi: ${steps[*]} (conti: script dei conti e dei protocolli di tools/; conti-psf: solo c04_psf). --shard K/N (solo con --step test): parte K di N della suite fast, junit tmp/dev-junit.K-of-N.xml."
       echo "trace ed evidence uniscono gli shard in tmp/dev-junit.xml se completi. Altro: --list-steps, --selftest."
       exit 0 ;;
     --list-steps) printf '%s\n' "${steps[@]}"; exit 0 ;;
@@ -43,7 +43,7 @@ while [ $# -gt 0 ]; do
         # shellcheck disable=SC2086
         out="$("$0" $bad 2>&1)" || status=$?
         [ "$status" -eq 2 ] || { echo "check selftest fallito: «$bad» doveva uscire con 2, uscita $status" >&2; exit 1; }
-        printf '%s\n' "$out" | grep -q '^passi: build test labels lint trace evidence$' \
+        printf '%s\n' "$out" | grep -q '^passi: build test labels lint conti conti-psf trace evidence$' \
           || { echo "check selftest fallito: «$bad» senza elenco dei passi" >&2; exit 1; }
       done
       python3 -S tools/check_shards.py selftest
@@ -119,6 +119,34 @@ step_lint() {
   tools/lint.sh
 }
 
+# Conti e controlli dei protocolli: ogni script esce 0 solo se i numeri scritti nei documenti coincidono con quelli calcolati.
+# c04_psf sta in un passo a parte (`conti-psf`) per tenere ogni comando sotto i 600 s.
+conti_scripts=(adr10_wcs_conti c04_numerics c06_conti c11_conti check_demosaic_weights check_m3d_protocol
+               check_m3f_protocol check_m3h_protocol m3f_conti m3g_conti m3h_conti m3k_conti)
+
+run_conti() {
+  local script conti_status failed=0
+  for script in "$@"; do
+    conti_status=0
+    python3 -S "tools/$script.py" > /dev/null || conti_status=$?
+    if [ "$conti_status" -ne 0 ]; then
+      echo "conti: tools/$script.py uscito con $conti_status" >&2
+      failed=1
+    else
+      echo "conti: tools/$script.py ok"
+    fi
+  done
+  [ "$failed" -eq 0 ] || exit 1
+}
+
+step_conti() {
+  run_conti "${conti_scripts[@]}"
+}
+
+step_conti_psf() {
+  run_conti c04_psf
+}
+
 # Se esistono shard li unisce (con gli elenchi `ctest -N -I K,,N`, perché ctest aggiunge a ogni shard le fixture di setup) in tmp/dev-junit.xml (errore se incompleti o incoerenti). Con "require" l'assenza di
 # qualunque junit dev è un errore.
 prepare_junit() {
@@ -141,13 +169,13 @@ prepare_junit() {
   fi
 }
 
-# Tracciabilità ID del piano → test, per stadio (M2, M3.a, M3.b): informativa; TRACE_STRICT=1 la rende bloccante.
+# Tracciabilità ID del piano → test, per stadio (M2, M3.a, M3.b, M3.c, M3.d, M3.e, M3.g, M3.h, M3.j): informativa; TRACE_STRICT=1 la rende bloccante.
 # Il junit del preset dev contiene solo i test `fast`: i `slow` risultano mancanti finché non si usa il junit release.
 # Un'uscita dello strumento senza riepilogo è un errore dello strumento, distinto da una copertura mancante.
 step_trace() {
   prepare_junit require
   local entry stage rest map out trace_status
-  for entry in "M2:tests/trace/M2.tsv:trace-check.txt" "M3.a:tests/trace/M3a.tsv:trace-check-m3a.txt" "M3.b:tests/trace/M3b.tsv:trace-check-m3b.txt"; do
+  for entry in "M2:tests/trace/M2.tsv:trace-check.txt" "M3.a:tests/trace/M3a.tsv:trace-check-m3a.txt" "M3.b:tests/trace/M3b.tsv:trace-check-m3b.txt" "M3.c:tests/trace/M3c.tsv:trace-check-m3c.txt" "M3.d:tests/trace/M3d.tsv:trace-check-m3d.txt" "M3.e:tests/trace/M3e.tsv:trace-check-m3e.txt" "M3.g:tests/trace/M3g.tsv:trace-check-m3g.txt" "M3.h:tests/trace/M3h.tsv:trace-check-m3h.txt" "M3.j:tests/trace/M3j.tsv:trace-check-m3j.txt" "M3.k:tests/trace/M3k.tsv:trace-check-m3k.txt"; do
     stage="${entry%%:*}"
     rest="${entry#*:}"
     map="${rest%%:*}"
@@ -197,9 +225,9 @@ step_evidence() {
 }
 
 if [ -n "$step" ]; then
-  "step_$step"
+  "step_${step//-/_}"
 else
   for s in "${steps[@]}"; do
-    "step_$s"
+    "step_${s//-/_}"
   done
 fi

@@ -251,14 +251,14 @@ Dalla tabella «Decisioni del coordinatore» di `docs/datasets/M3-candidates.md`
 
 | Uso | Catalogo | Stato |
 |---|---|---|
-| Astrometria del solver assistito (C-18, M3.p) | Gaia DR3 (Gaia Collaboration 2023): posizioni, moti propri e parallassi all'epoca J2016.0 | Scelto (regola «Componenti» di AGENTS.md, 30 ottobre 2026). Licenza CC BY-NC 3.0 IGO alla fonte primaria ESA, con attribuzione; il pack è un componente dati separato dal codice GPL e ne porta la licenza. Distribuzione non commerciale; una release commerciale (M10) richiede prima l'autorizzazione scritta di ESA |
+| Astrometria del solver assistito (C-18, M3.p) | Gaia DR3 (Gaia Collaboration 2023): posizioni, moti propri e parallassi all'epoca J2016.0 | Preferito ma condizionato (DI-M3 81). Licenza CC BY-NC 3.0 IGO alla fonte primaria ESA; la licenza commerciale non è disponibile (rilascio delle licenze fermo per un cambio di politica in discussione all'ESA, DI-M3 112 i). Nessun estratto Gaia nel repository, in un pack distribuito o in un gate come dato del prodotto; riserva UCAC4 e 2MASS |
 | Colore relativo nel footprint SDSS (C-16, M3.q) | Catalogo fotometrico SDSS, bande u, g, r, i, z | Scelto. Pubblico dominio alla fonte primaria; rilascio fissato nel record `PUB-*` all'adozione |
-| Colore relativo su tutto il cielo (C-16, M3.q) | Gaia DR3: G, BP, RP e fotometria sintetica GSPC dagli spettri XP | Scelto (regola «Componenti» di AGENTS.md, 30 ottobre 2026), stessa licenza e stesso vincolo della riga dell'astrometria. SDSS resta riferimento indipendente di confronto nel suo footprint |
-| Scartati | Hipparcos e Tycho-2 (sostituiti da Gaia DR3), 2MASS PSC (solo vicino infrarosso, senza moti propri; resta come confronto), APASS DR10 (nessuna concessione), ATLAS-REFCAT2 (componenti ereditati), UCAC4 e Pan-STARRS DR2 (licenza non dichiarata), Yale BSC (nessuna licenza), index astrometry.net serie 4200 (non necessari: l'indice si costruisce dal pack) | Non adottabili o non necessari |
+| Colore relativo su tutto il cielo (C-16, M3.q) | Gaia DR3: G, BP, RP e fotometria sintetica GSPC dagli spettri XP | Preferito ma condizionato (DI-M3 81), stessa licenza e stesso vincolo della riga dell'astrometria; riserva UCAC4. SDSS resta riferimento indipendente di confronto nel suo footprint |
+| Scartati | Hipparcos e Tycho-2 (sostituiti da Gaia DR3 se autorizzato; riserva UCAC4, DI-M3 81), 2MASS PSC (solo vicino infrarosso, senza moti propri; resta come confronto e come riserva, DI-M3 81), APASS DR10 (nessuna concessione), ATLAS-REFCAT2 (componenti ereditati), UCAC4 e Pan-STARRS DR2 (licenza non dichiarata), Yale BSC (nessuna licenza), index astrometry.net serie 4200 (non necessari: l'indice si costruisce dal pack) | Non adottabili o non necessari |
 
-Limiti dichiarati della scelta, da trattare nei contratti C-18 e C-16: Gaia DR3 ha precisione ridotta per G < 6 (stelle saturate nel satellite) e le posizioni vanno propagate dall'epoca J2016.0 con i moti propri; licenza non commerciale finché ESA non autorizza; SDSS copre circa un terzo del cielo e satura intorno a r ≈ 14. Dimensione dei pack: solo la stima progettuale di `M3-candidates.md` (circa 0,1 GB fino a mag 12, 0,6–0,8 GB fino a mag 14), non misurata.
+Limiti dichiarati della scelta, da trattare nei contratti C-18 e C-16: Gaia DR3 ha precisione ridotta per G < 6 (stelle saturate nel satellite) e le posizioni vanno propagate dall'epoca J2016.0 con i moti propri; licenza commerciale non disponibile (DI-M3 81, 112 i); SDSS copre circa un terzo del cielo e satura intorno a r ≈ 14. Dimensione dei pack: solo la stima progettuale di `M3-candidates.md` (circa 0,1 GB fino a mag 12, 0,6–0,8 GB fino a mag 14), non misurata.
 
-G-PACK in M3.a si costruisce e si prova solo con pack sintetici generati dal test (seed fisso, componente `synthetic`, licenza `CC0-1.0`). Gli estratti Gaia DR3 e SDSS si costruiscono e si adottano in M3.p e M3.q, dopo il loro audit.
+G-PACK in M3.a si costruisce e si prova solo con pack sintetici generati dal test (seed fisso, componente `synthetic`, licenza `CC0-1.0`). L'estratto SDSS si costruisce e si adotta in M3.p e M3.q, dopo il suo audit; nessun estratto Gaia entra nel repository (DI-M3 81).
 
 ### 3.6 Scelte fissate dai test di U10 (coordinatore, 30 ottobre 2026)
 
@@ -341,5 +341,5 @@ Test del piano che questi alimentano: T-IO-01 (import RAW, M3.s), T-AST-ASSIST01
 - Allocazioni interne di LibRaw non prenotate.
 - Un crash di LibRaw su input malformato non è contenuto nel processo.
 - Linearità `linear` dei RAW è una dichiarazione del decoder, non una misura.
-- Gli audit degli estratti Gaia DR3 e SDSS non sono fatti: G-PACK si prova su pack sintetici. Distribuzione del pack Gaia solo non commerciale finché ESA non autorizza per iscritto.
+- L'audit dell'estratto SDSS non è fatto: G-PACK si prova su pack sintetici. Nessun pack Gaia distribuito (DI-M3 81).
 - Dimensione dei pack e costo dell'hash completo nel preflight: stime non misurate.
