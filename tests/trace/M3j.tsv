@@ -1,0 +1,55 @@
+# ID del piano	test ctest (token T-XXXX-NN o nome completo, separati da virgola)	record di evidenza
+# Mappa cumulativa di M3.j (scheletro di J0): una riga per ogni ID della chiusura `trace.py prereqs M3.j` e `prereqs G-MASK` nell'universo M3, più gli ID dello stadio. Ogni unità completa i token dei propri test quando li fonde; i token sono quelli di C-11 §12 e di plans/M3j.md §7, e il nome di ogni test ctest li contiene.
+# Righe di M3.a e M3.b copiate da M3b.tsv (o da M3a.tsv per M3.a) con gli stessi token. Le righe delle slice c…k sono vuote in questo ramo: J12 le copia da M3k.tsv al Gate M3.k, con gli stessi token, e le unità di M3.j vi aggiungono i propri (ADR-03.b: T-M3A-TYP-09, 10; ADR-10, ADR-17.b: T-M3J-APPLY-01, GMASK-01).
+# C-11 è di classe C, non aggregata: i test sono quelli del campo 9 del contratto. F-POST-08.a.1 elenca tutti i test di M3.j; G-MASK i propri. ADR-09.b e D-09.b: M3.j non esegue test statistici (classi B ed E). Verifica finale in J12 con i due comandi di plans/M3j.md §9 punto 6.
+F-POST-08.a.1	T-M3J-TYPE-01,T-M3J-RES-01,T-M3J-EVT-01,T-M3J-RAST-01,T-M3J-RAST-02,T-M3J-EDIT-01,T-M3J-EDIT-02,T-M3J-FEAT-01,T-M3J-GEN-01,T-M3J-GEN-02,T-M3J-GEN-03,T-M3J-NODE-01,T-M3J-PERS-01,T-M3J-ASSET-01,T-M3J-MEM-01,T-M3J-JOB-01,T-M3J-REP-01,T-M3J-REF-01,T-M3J-CYC-01,T-M3J-REORD-01,T-M3J-APPLY-01,T-M3J-GMASK-01,T-M3J-FBK-01,T-M3A-TYP-09,T-M3A-TYP-10	M3j-J2.md, M3j-J2r.md, M3j-J3.md, M3j-J4.md, M3j-J5a.md, M3j-J5b.md, M3j-J6a.md, M3j-J6b.md, M3j-J7.md, M3j-J8a.md, M3j-J8b.md, M3j-J9a.md, M3j-J9b.md, M3j-J10.md, M3j-J11.md, M3j-J12.md, M3-j.md
+G-MASK	T-M3J-REF-01,T-M3J-CYC-01,T-M3J-REORD-01,T-M3J-APPLY-01,T-M3J-PERS-01,T-M3J-ASSET-01,T-M3J-GMASK-01,T-M3A-TYP-09	M3j-J2.md, M3j-J8b.md, M3j-J9a.md, M3j-J9b.md, M3j-J10.md, M3j-J11.md, M3j-J12.md, M3-j.md
+M3.j		M3-j.md
+C-11	T-M3J-RAST-01,T-M3J-RAST-02,T-M3J-EDIT-01,T-M3J-EDIT-02,T-M3J-FEAT-01,T-M3J-GEN-01,T-M3J-GEN-02,T-M3J-GEN-03,T-M3J-PERS-01,T-M3J-CYC-01,T-M3J-ASSET-01,T-M3J-APPLY-01	M3j-J4.md, M3j-J5a.md, M3j-J5b.md, M3j-J6a.md, M3j-J6b.md, M3j-J7.md, M3j-J8a.md, M3j-J8b.md, M3j-J9a.md, M3j-J9b.md, M3j-J10.md, M3j-J11.md
+ADR-03.b	T-M3A-TYP-01,T-M3A-TYP-02,T-M3A-TYP-03,T-M3A-TYP-12,T-M3A-TYP-15,T-M3A-TYP-16,T-M3A-TYP-18,T-M3A-TYP-08,T-M3A-TYP-09,T-M3A-TYP-10	M3a-U1.md, M3a-U1b.md, M3a-U6.md, M3b-B6.md, M3j-J2.md
+ADR-10	T-M3J-APPLY-01,T-M3J-GMASK-01	M3j-J11.md, M3j-J12.md
+ADR-17.b	T-M3J-APPLY-01	M3j-J11.md
+ADR-08.b	T-M3A-RAW-01,T-M3A-RAW-02,T-M3A-RAW-03,T-M3A-RAW-04,T-M3A-RAW-05,T-M3A-RAW-06,T-M3A-RAW-07,T-M3A-RAW-08,T-M3A-RAW-09,T-M3A-RAW-10,T-M3A-RAW-11,T-M3A-RAW-12,T-M3A-RAW-13,T-M3A-PACK-01,T-M3A-PACK-02,T-M3A-PACK-03,T-M3A-PACK-04,T-M3A-PACK-05,T-M3A-PACK-06,T-M3A-PACK-07,T-M3A-PACK-08,T-M3A-PACK-09,T-M3A-LIC-01,T-M3B-DEC-01	M3a-ADR08-U2.md, M3a-ADR08-U3.md, M3a-ADR08-U4.md, M3a-U2.md, M3a-U3.md, M3a-U4.md, M3a-U10.md, M3a-U11.md, M3b-B15a.md
+ADR-09.b	T-M3B-C02-02,T-M3B-C02-03,T-M3B-C02-04,T-M3B-C02-05,T-M3B-C02-06,T-M3B-FLAT-03,T-M3B-FLAT-04,T-M3B-FLAT-05,T-M3B-C02-16,T-M3B-FLAT-09	M3b-B1.md, M3b-B4.md, M3b-B5.md, M3b-B6.md, M3b-B9.md, M3b-B17.md
+ADR-16.b	T-M3A-CAL-01,T-M3A-CAL-02,T-M3A-CAL-06,T-M3A-CAL-08,T-M3A-CAL-09,T-M3A-TYP-18,T-M3A-C01-02,T-M3A-CAL-07	M3a-U6.md, M3a-U7.md, M3a-U8b.md, M3b-B15a.md, M3b-B16.md
+C-01.b		
+C-02.b	T-M3B-C02-03,T-M3B-C02-09,T-M3B-C02-12,T-M3B-C02-15,T-M3B-DSC-01,T-M3B-FLAT-06,T-M3B-MEM-01,T-M3B-C02-08,T-M3B-C02-01,T-M3B-C02-04,T-M3B-C02-07,T-M3B-C02-13,T-M3B-C02-02,T-M3B-C02-06,T-M3B-C02-14,T-M3B-FLAT-01,T-M3B-FLAT-02,T-M3B-FLAT-03,T-M3B-FLAT-04,T-M3B-FLAT-05,T-M3B-C02-10,T-M3B-FLAT-08,T-M3B-CFA-01,T-M3B-C02-16,T-M3B-FLAT-09,T-M3B-JOB-01,T-M3B-ANA-01,T-M3B-C02-05,T-M3B-C02-11,T-M3B-FLAT-07,master_combine_unica,master_combine_dark_mediana,master_combine_flat_media,master_combine_raw_dark_mediana	M3b-B0.md, M3b-B1.md, M3b-B2.md, M3b-B3.md, M3b-B3b.md, M3b-B4.md, M3b-B5.md, M3b-B6.md, M3b-B7.md, M3b-B8.md, M3b-B9.md, M3b-B10.md, M3b-B11.md, M3b-B12.md, M3b-B13.md, M3b-B14.md, M3b-B15a.md, M3b-B15.md, M3b-B16.md, M3b-B17.md
+C-03		
+C-04		
+C-05		
+C-06		
+C-07		
+C-09		
+D-09.b	T-M3B-C02-02,T-M3B-C02-03,T-M3B-C02-04,T-M3B-C02-05,T-M3B-C02-06,T-M3B-FLAT-03,T-M3B-FLAT-04,T-M3B-FLAT-05,T-M3B-C02-16,T-M3B-FLAT-09	M3b-B1.md, M3b-B4.md, M3b-B5.md, M3b-B6.md, M3b-B9.md, M3b-B17.md
+D-16	T-M3A-CAL-01,T-M3A-CAL-02	M3a-U7.md
+D-17.b		
+F-CAL-01.b	T-M3B-C02-03,T-M3B-C02-09,T-M3B-C02-12,T-M3B-C02-15,T-M3B-DSC-01,T-M3B-FLAT-06,T-M3B-C02-08,T-M3B-C02-01,T-M3B-C02-04,T-M3B-C02-07,T-M3B-C02-13,T-M3B-C02-02,T-M3B-C02-06,T-M3B-C02-14,T-M3B-FLAT-01,T-M3B-FLAT-02,T-M3B-FLAT-03,T-M3B-FLAT-04,T-M3B-FLAT-05,T-M3B-C02-10,T-M3B-FLAT-08,T-M3B-C02-16,T-M3B-FLAT-09,T-M3B-C02-05,T-M3B-C02-11,T-M3B-FLAT-07,T-M3B-MEM-01,T-M3B-ANA-01,T-M3B-CFA-01,T-M3B-JOB-01,master_combine_unica,master_combine_dark_mediana,master_combine_flat_media,master_combine_raw_dark_mediana	M3b-B0.md, M3b-B1.md, M3b-B2.md, M3b-B3.md, M3b-B3b.md, M3b-B4.md, M3b-B5.md, M3b-B6.md, M3b-B7.md, M3b-B8.md, M3b-B9.md, M3b-B10.md, M3b-B11.md, M3b-B12.md, M3b-B13.md, M3b-B14.md, M3b-B15a.md, M3b-B15.md, M3b-B16.md, M3b-B17.md, M3-b.md
+F-CAL-02.b		
+F-CAL-03.b		
+F-CAL-04		
+F-CAL-06.b		
+F-CAL-08		
+F-IO-02	T-M3BASE-20,T-M3BASE-21,T-M3BASE-22,T-M3A-TYP-01,T-M3A-TYP-02,T-M3A-TYP-03,T-M3A-TYP-12,T-M3A-RAW-01,T-M3A-RAW-02,T-M3A-RAW-03,T-M3A-RAW-05,T-M3A-RAW-06,T-M3A-RAW-07,T-M3A-RAW-08,T-M3A-RAW-09,T-M3A-RAW-10,T-M3A-RAW-12,T-U13-01,T-U13-02,T-U13-03,T-U13-04,T-U13-05,T-U13-06,T-U13-07,T-U13-08,T-U13-09,T-U13-10,T-U13-11,T-U13-12	M3a-U0.md, M3a-U1.md, M3a-U2.md, M3a-U3.md, M3a-U4.md, M3a-U12.md, M3a-U13a.md, M3a-U13b.md
+F-IO-03	T-M3A-04,T-M3A-05,T-M3A-06,T-M3A-11,T-M3A-CAL-09,T-M3B-C02-08	M3a-U8a.md, M3a-U8b.md, M3a-U13b.md, M3b-B12.md, M3b-B13.md, M3b-B14.md, M3b-B15a.md, M3b-B15.md, M3b-B16.md
+F-IO-04	T-M3A-RAW-02,T-M3A-RAW-04,T-M3A-RAW-11,T-M3A-RAW-12,T-M3A-RAW-13,T-M3A-02,T-M3A-C01-01,T-M3A-C01-03,T-U13-12,T-U13-24,T-M3A-CAL-07	M3a-U2.md, M3a-U4.md, M3a-U5.md, M3a-U13b.md, M3b-B15a.md
+F-IO-08	T-M3A-07,T-M3A-08,T-M3A-09	M3a-U9.md
+F-POST-02.a		
+F-POST-04.a		
+F-POST-06.a.1		
+F-REG-01		
+F-REG-02		
+F-REG-03		
+F-STK-01		
+F-STK-02		
+F-STK-03		
+G-CAL	T-M3A-TYP-15,T-M3A-TYP-16,T-M3A-TYP-18,T-M3A-CAL-01,T-M3A-CAL-02,T-M3A-CAL-06,T-M3A-CAL-08,T-M3A-C01-06,T-M3A-C01-07,T-M3A-CAL-07	M3a-U1b.md, M3a-U6.md, M3a-U7.md, M3b-B15a.md
+M3.a		
+M3.b		M3-b.md
+M3.c		
+M3.d		
+M3.e		
+M3.f		
+M3.g		
+M3.h		
+M3.k		
+NFR-LIC-01.d	T-M3A-LIC-01	M3a-U10.md

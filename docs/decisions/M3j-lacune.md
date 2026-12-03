@@ -1,12 +1,14 @@
 # Lacune di M3.j: domande aperte per il coordinatore
 
-Stato: **APERTE**, salvo L14 (decisa dal coordinatore, `docs/decisions/M3-interfacce.md` punti 10 e 18), L6 e L12 (decise dal coordinatore, punto 29) e L3 (A, decisa dal coordinatore, punto 55 b). Per ognuna fatti, opzioni e raccomandazione. Le decide il coordinatore prima di J0, con le regole di `AGENTS.md` (decisione tecnica dopo le evidenze, registrata qui). Nessuna richiede l'utente: non toccano GUI, licenze, costi o credenziali. Edit ed eventi sono dati del core, senza interfaccia. Interfacce riconciliate con `docs/decisions/M3-interfacce.md` (punti 1-65) e con le richieste delle altre slice: sezione «Riconciliazione delle interfacce» in fondo. Le scelte marcate «da decidere prima dell'unità del contratto» (L1, ricostruzione della catena; L13, profondità della risoluzione della ricetta) bloccano J0. L8 e L11 sono raccomandazioni aperte: nessuna decisione registrata in `docs/decisions/M3-interfacce.md` né qui.
+Stato: **DECISE**. L1, L1-R, L2, L4, L5, L7, L8, L9, L10, L11, L13, L13-P e L15 dal coordinatore al `docs/decisions/M3-interfacce.md` punto 79, registrate in J0 con l'esito in testa a ciascuna e scritte in [C-11](../contracts/C-11-maschere.md); L14 ai punti 10 e 18, L6 e L12 al punto 29, L3 al punto 55 b. Per ognuna restano sotto fatti, opzioni e raccomandazione che hanno motivato la scelta. Nessuna richiede l'utente: non toccano GUI, licenze, costi o credenziali. Interfacce riconciliate con `docs/decisions/M3-interfacce.md` e con le richieste delle altre slice: sezione «Riconciliazione delle interfacce» in fondo.
 
 Fonti dei fatti: `ASTRO_POSTPROCESSING_PLAN_v2.2.1.md` (§7.12, §7.13, §7.14, §10.12, §11.11, §14.3, registro dell'appendice D); `docs/contracts/ADR-03-pixel-maschere.md`, `ADR-04-persistenza.md`, `ADR-05-dag-provenance.md`, `ADR-06-budget-scheduler.md`, `ADR-09-algoritmi.md`, `ADR-17-varianza.md`, `BASE-confini.md`; bozze `plans/M3e.md`, `M3f.md`, `M3g.md`, `M3h.md`, `M3i.md`, `M3k.md` e i rispettivi file di lacune nei worktree `m3<y>-plan` (sola lettura); decisioni del coordinatore `docs/decisions/M3-interfacce.md`; codice del checkout principale all'albero `2f4d34e`, sola lettura. Nessun file `C-11`, `C-09`, `C-04`, `ADR-10` esiste in `docs/contracts/` (cercato con `ls docs/contracts/`).
 
 ---
 
 ## L1. Persistenza di eventi e asset
+
+**Stato: DECISA dal coordinatore** (`docs/decisions/M3-interfacce.md` punto 79): opzione D (catena, un evento per nodo, costo `O(1)` per evento con P-D); scritta in C-11 §2.2, §8.3.
 
 **Domanda.** Dove vivono l'event log di una maschera dipinta e i dati degli asset: nei parametri del nodo, con lo schema attuale, o in tabelle nuove (ADR-04.b)?
 
@@ -43,6 +45,8 @@ Con i limiti di L13 su `A` (massimo `N` eventi, `B` byte per nodo) la somma dei 
 
 ### L1-R. Ingresso mancante e ricostruzione della catena — da decidere prima dell'unità del contratto (J0, J0e)
 
+**Stato: DECISA dal coordinatore** (`docs/decisions/M3-interfacce.md` punto 79): R2: ingresso senza artefatto → `mask.input_absent`; ricostruzione solo con l'opzione esplicita `rebuild_chain`, fuori dalla chiave e nella provenance; nessuna ripetizione annidata; scritta in C-11 §8.3.
+
 Con D il job del nodo `n` legge l'artefatto del nodo `n − 1`; se manca (recovery, `present = 0`), nessun percorso del prodotto lo ricostruisce da solo, e i contratti non dicono chi lo ricostruisce. In tutte le opzioni l'ingresso mancante è uno stop tipizzato prima di ogni prenotazione: `mask.input_absent` (codice proposto, categoria in C-11), con il nome dell'ingresso e la chiave del padre; vale per la maschera precedente, per i riferimenti di combine e opacity e per la sorgente di `mask.derive` e di `mask.freeze`.
 
 - R1. Workflow della catena: ogni nodo della catena è target di uno slot proprio (creato con l'evento, nella stessa `apply_recipe`) e la ricostruzione è `run_workflow` (o `resume_workflow` se la definizione è registrata) sui nodi dal primo con artefatto assente al nodo voluto, ≤ `N` passi. Usa solo meccanismi esistenti, ma ogni snapshot contiene tutte le coppie degli slot attaccati (ADR-04 riga 106): con uno slot per nodo le coppie crescono come `n(n + 1)/2` (500 500 per `n` = 1000), e `run_workflow` riesegue tutti i passi.
@@ -54,6 +58,8 @@ Con D il job del nodo `n` legge l'artefatto del nodo `n − 1`; se manca (recove
 ---
 
 ## L2. Tabella di `mask_info` e definizione della revisione
+
+**Stato: DECISA dal coordinatore** (`docs/decisions/M3-interfacce.md` punto 79): opzione A (`kind` della radice, `combined` se un evento cita un'altra maschera, `rasterizer` = versione del motore degli eventi, `mask.freeze` col `mask_info` della sorgente); scritta in C-11 §8.2; emendamento di ADR-03.b §b.7 in J0e.
 
 **Domanda.** La tabella di `mask_info` (ADR-03.b §b.7) va emendata per gli edit sulle maschere derivate e per i generatori con più ingressi? Che cos'è la revisione?
 
@@ -98,6 +104,8 @@ Conseguenza per i consumatori: la bozza di M3.i (E5, `plans/M3i.md` §3, E5) si 
 
 ## L4. Rasterizzazione di brush e poligono
 
+**Stato: DECISA dal coordinatore** (`docs/decisions/M3-interfacce.md` punto 79): opzione A (virgola fissa, `Q` = 256, interi a 128 bit, `r²·|b − a|²` ≤ `2^101`); scritta in C-11 §6.1, §6.4.
+
 **Domanda.** Con quale campionamento, aritmetica e regola dei bordi si rasterizzano brush e poligono, perché il raster sia bit-esatto e verificabile da un oracle indipendente?
 
 **Fatti.**
@@ -118,6 +126,8 @@ Conseguenza per i consumatori: la bozza di M3.i (E5, `plans/M3i.md` §3, E5) si 
 ---
 
 ## L5. Metodo e profilo del feather
+
+**Stato: DECISA dal coordinatore** (`docs/decisions/M3-interfacce.md` punto 79): opzione A come filtro a scatola, `k` = 3, bordi rinormalizzati, somme intere esatte e un arrotondamento corretto per passata; oracle razionale bit-esatto e profilo analitico con la regola 2; nessuna `exp`; scritta in C-11 §6.6, §9.2.
 
 **Domanda.** Quale feather, con quale profilo esatto contro cui verificarlo (classe E di ADR-09.b §b.4), e come si garantisce `[0, 1]` senza clip?
 
@@ -164,6 +174,8 @@ Conseguenza per i consumatori: la bozza di M3.i (E5, `plans/M3i.md` §3, E5) si 
 
 ## L7. Valore della maschera derivata sui pixel invalidi della sorgente
 
+**Stato: DECISA dal coordinatore** (`docs/decisions/M3-interfacce.md` punto 79): opzione B (parametro obbligatorio `invalid_value`, nessun default); scritta in C-11 §7.
+
 **Domanda.** Che valore ha una maschera derivata dove la sorgente è invalida?
 
 **Fatti.**
@@ -180,6 +192,8 @@ Conseguenza per i consumatori: la bozza di M3.i (E5, `plans/M3i.md` §3, E5) si 
 ---
 
 ## L8. Politica di riordino
+
+**Stato: DECISA dal coordinatore** (`docs/decisions/M3-interfacce.md` punto 79): opzione A: `derived_generator` restituisce la catena rigenerata, solo con radice `mask.derive`; dipinte, importate e composizioni ammettono solo `frozen_asset` (`mask.policy_kind`); lo stato di validità è l'esito della funzione, scritto nella provenance; scritta in C-11 §8.5.
 
 **Blocca** F-ANA-04.a di M3.r (sua L18, riordino con P-REORDER: legame relativo e controllo alla pubblicazione del candidato); da decidere prima di R0a di M3.r e di J10 di M3.j.
 
@@ -205,6 +219,8 @@ Conseguenza per i consumatori: la bozza di M3.i (E5, `plans/M3i.md` §3, E5) si 
 
 ## L9. Asset congelato
 
+**Stato: DECISA dal coordinatore** (`docs/decisions/M3-interfacce.md` punto 79): opzione A con R2; scritta in C-11 §8.3.
+
 **Domanda.** Un asset congelato il cui artefatto manca si può ricostruire?
 
 **Fatti.**
@@ -225,6 +241,8 @@ Conseguenze nel piano: il criterio di T-M3J-ASSET-01 (test del gate) è legato a
 
 ## L10. Import da file
 
+**Stato: DECISA dal coordinatore** (`docs/decisions/M3-interfacce.md` punto 79): opzione A (solo `BITPIX = −32`, mono, senza HDU `INVALID`, `VARIANCE`, `COVERAGE`; con `BUNIT` assente l'unità si dichiara nella richiesta, nessuna scala implicita); scritta in C-11 §8.4.
+
 **Domanda.** La maschera importata da un file (`kind = imported`) entra in M3.j?
 
 **Fatti.**
@@ -242,6 +260,8 @@ Conseguenze nel piano: il criterio di T-M3J-ASSET-01 (test del gate) è legato a
 ---
 
 ## L11. Interfaccia di consumo e varianza della fusione
+
+**Stato: DECISA dal coordinatore** (`docs/decisions/M3-interfacce.md` punto 79): opzione D (primitive più `mask.apply` con varianza per righe; «z per pixel di x», linearità e portata d'uscita dichiarate nella voce del registro e verificate dalla suite, punto 72 a; pile `median` e `winsorized` senza righe → `var.marginal_input`); scritta in C-11 §11.
 
 **Blocca** C-09 campo 7 di M3.k (K0), DN8 di M3.l, SH4 e SH5a/SH5b di M3.m, R4 ed E7 di M3.o; da decidere prima di J0 di M3.j e, per le altre slice, prima di K0 (M3.k), DN0 (M3.l), SH0 (M3.m) e O0a (M3.o).
 
@@ -295,6 +315,8 @@ Conseguenze nel piano: il criterio di T-M3J-ASSET-01 (test del gate) è legato a
 
 ## L13. Limiti degli eventi e costo
 
+**Stato: DECISA dal coordinatore** (`docs/decisions/M3-interfacce.md` punto 79): opzione A (`N` derivato dal costo; raggi di feather e morfologia nei limiti); valori in C-11 §6.1 e §6.3.
+
 **Domanda.** Quali limiti hanno eventi, punti, raggi e parametri, e da dove si derivano?
 
 **Fatti.**
@@ -313,6 +335,8 @@ Conseguenze nel piano: il criterio di T-M3J-ASSET-01 (test del gate) è legato a
 
 ### L13-P. Profondità della ricorsione di `recipe_graph::resolve` — da decidere prima dell'unità del contratto (J0)
 
+**Stato: DECISA dal coordinatore** (`docs/decisions/M3-interfacce.md` punto 79): P-B più P-D in J2r (visita iterativa; terza forma di `recipe_input` che cita per chiave un nodo dello store, controllata da `apply_recipe`); emendamento di ADR-05.a in J0e; C-11 §2.2, test T-M3J-RES-01.
+
 - P-A. Limite derivato dallo stack: un campo «profondità» nei parametri di ogni voce maschera (1 + massimo delle profondità degli ingressi maschera, controllo locale) con `N_d · F + D_s ≤ S`, dove `F` sono i byte per frame di `visit` misurati per ogni preset (sanitizzatori compresi), `D_s` la profondità degli antenati non maschera e `S` lo stack minimo dei thread che risolvono, con margine. `F` è una misura, `S` dipende dall'ambiente e `D_s` non ha oggi un limite in nessun contratto: il limite non si deriva senza fissare anche questi due.
 - P-B. Visita iterativa: `resolver::visit` con una pila esplicita sullo heap (unità J2r), stessa firma, stesso ordine di `order`, stessi codici e contesti (`dag.cycle`, `dag.missing_parent`). Modifica dichiarata del confine condiviso `node.cpp`, con i test di `test_dag.cpp` (T-M2B-05) e degli altri utenti di `recipe_graph` rilanciati (`codegraph impact recipe_graph` dà solo la dichiarazione: gli usi si leggono con `grep -rn recipe_graph src tests`). Nessun crash per profondità in nessuna ricetta; `N` di L13 si deriva solo dal costo (ricostruzione ≤ `N` eventi, parametri ≤ `N · B`).
 - P-C. Nessun cambiamento e `N` piccolo senza derivazione: scartata, perché il limite non sarebbe derivato e il crash resterebbe per le ricette profonde non maschera.
@@ -330,6 +354,8 @@ Conseguenze nel piano: il criterio di T-M3J-ASSET-01 (test del gate) è legato a
 ---
 
 ## L15. Righe dei generatori nella tabella delle operazioni
+
+**Stato: DECISA dal coordinatore** (`docs/decisions/M3-interfacce.md` punto 79): opzione A con fase `prestacked`; C-11 §2.4; righe scritte in J0t.
 
 **Domanda.** Quali fasi e linearità ammette ogni generatore (ADR-03.b §b.14)?
 
