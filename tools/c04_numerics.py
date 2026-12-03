@@ -12,13 +12,13 @@ Sezioni:
   noise      soglie e potenza di G-NOISE-L sulla configurazione di riferimento (C-04 §6.5)
   clamped    bias di σ̂_MAD con piano observed_clamped in funzione di t = 1/σ_e (C-04 §6.5)
   psfbkg     condizione di M1: bias/σ_CR della PSF a fondo fisso per unità di Δb (C-04 §4.5, L4)
-  psfgrid    G-PSF sulla griglia delle FWHM 2…16 px e tre profili: prima (fondo fisso, prefisso) e dopo
-             (offset di fondo per stella, cella del fondo scalata con lo stampo, bound sistematico) (C-04 §4.5, §6.7)
   fpref      fattore del fondo stimato sul riferimento dei falsi positivi (C-04 §9.3)
   quad       errore della quadratura di Gauss-Legendre sul pixel (C-04 §6.3)
   compact    soglia R_c della regola dei compatti per FWHM minime tipiche (C-04 §6.2)
   score      intervallo binomiale esatto della mediana e algoritmo del prodotto (C-04 §6.8)
-  memory     tabella di ADR-06, «Estensione M3.e», con i due piani del fondo CFA (C-04 §8)
+  memory     tabella di ADR-06, «Estensione M3.e», con i due piani del fondo CFA e i termini di G-PSF (C-04 §8)
+
+Le verifiche di G-PSF (C-04 §4.5, §6.7, §9.3) stanno in tools/c04_psf.py.
 
 Uso: python3 -S tools/c04_numerics.py [sezione ...]   (senza argomenti: tutte)
 """
@@ -64,9 +64,24 @@ def parse_literal(lit):
     return float(t) * scale, 0.5 * 10.0 ** (-decimals) * scale
 
 
+def segments(anchor):
+    """Tratti del contratto legati all'àncora: in ogni riga che la contiene, il testo dall'àncora al «Fatto»
+    successivo (o alla fine della riga). Un letterale conta solo dentro questi tratti."""
+    out = []
+    for ln in contract_lines():
+        start = ln.find(anchor)
+        while start >= 0:
+            rest = ln[start + len(anchor):]
+            cut = rest.find("Fatto")
+            out.append(rest if cut < 0 else rest[:cut])
+            start = ln.find(anchor, start + 1)
+    return out
+
+
 def vcheck(value, lit, anchor):
-    """Il letterale `lit` compare in una riga del contratto che contiene `anchor` e vale `value` entro mezza unità."""
-    rows = [ln for ln in contract_lines() if anchor in ln and lit in ln]
+    """Il letterale `lit` compare nel tratto che segue `anchor` (fino al «Fatto» successivo) e vale `value` entro mezza
+    unità."""
+    rows = [seg for seg in segments(anchor) if lit in seg]
     if not rows:
         FAILS.append(f"letterale {lit!r} non trovato in una riga con {anchor!r}")
         return
@@ -150,11 +165,7 @@ def sec_costanti():
         db = bisect_increasing(phi_cdf, 1.0 / (2.0 * (1.0 - eps)), 0.0, 2.0, 80)
         print(f"Δb/σ della mediana con ε = {eps}: {db:.6f}")
         vcheck(db, lit, anchor)
-    z_v = bisect_increasing(phi_cdf, 1.0 - 1e-3 / 16.0, 0.0, 4.0, 80)
-    print(f"z_V = {z_v:.4f}")
-    vcheck(z_v, "3.8361", "z_V = Φ⁻¹")
     vcheck(math.log(2.0 / 1e-6), "14.508657738524219", "ln(2/α_G)")
-    vcheck(2.0 * math.log(8000.0), "17.9744", "χ²_V = 2·ln(1/α_V)")
 
 
 def sec_phi():
@@ -333,8 +344,6 @@ def gauss_model(th, p):
     return th[2] * pix_gauss(p[0], p[1], th[0], th[1], th[3] / 2.3548200450309493)
 
 
-DB_M2 = None
-N_PSF_MIN = 5
 
 
 def sec_psfbkg():
@@ -345,162 +354,6 @@ def sec_psfbkg():
     vcheck(g[3], "4,63", "Fatto (V, `psfbkg`)")
     vcheck(g[2], "6,55", "Fatto (V, `psfbkg`)")
     vcheck(float(math.floor((0.5 / (g[3] * db_m1)) ** 2)), "2", "solo fino a")
-
-
-# --- G-PSF sulla griglia delle FWHM: prima (fondo fisso, prefisso) e dopo (offset per stella, cella scalata) ------
-GL4 = None
-GRID_FWHM = (1, 2, 3, 4, 5, 8, 12, 16, 31)
-KAPPA_MAX = 1.3
-PROFILES = (("g", 0.0, "`P-GAUSS`"), ("m", 0.4, "`P-MOFFAT`, β = 2,5"), ("m", 1.0 / 4.765, "`P-MOFFAT`, β = 4,765"))
-
-
-def profile_density(fam, gamma):
-    def dens(x, y, a, b, c2):
-        q = a * x * x + 2.0 * b * x * y + c2 * y * y
-        d = a * c2 - b * b
-        if fam == "g":
-            return math.sqrt(d) / (2.0 * math.pi) * math.exp(-q / 2.0)
-        return (1.0 - gamma) * math.sqrt(d) / math.pi * math.exp(-math.log1p(gamma * q) / gamma)
-    return dens
-
-
-def pix4(dens, ix, iy, x0, y0, a, b, c2, rule=None):
-    t = 0.0
-    for xn, wx in (rule or GL4):
-        for yn, wy in (rule or GL4):
-            t += wx * wy * dens(ix + 0.5 * xn - x0, iy + 0.5 * yn - y0, a, b, c2)
-    return 0.25 * t
-
-
-def psf_case(fam, gamma, fwhm, cell, e_node, pos, n_node):
-    """Una stella circolare al centro `pos`, rumore di fondo unitario, stampo di G-PSF 2⌈3·FWHM⌉ + 1. Restituisce:
-    g_fix (bias/σ di forma per Δb di M2 con fondo fisso), κ (rapporto delle σ di forma con offset libero),
-    r1 (σ_sys/σ_stat di forma con offset libero, mappa di cella `cell` e spostamento di H-SRC ≤ e_node su ogni nodo),
-    rm (σ_map/σ_stat: deviazione della parte statistica dei nodi, varianza (π/2)/n_node, propagata)."""
-    dens = profile_density(fam, gamma)
-    if fam == "g":
-        lam = 8.0 * math.log(2.0) / fwhm ** 2
-        kf = 2.0 * math.sqrt(2.0 * math.log(2.0))
-    else:
-        lam = 4.0 * (2.0 ** gamma - 1.0) / (gamma * fwhm ** 2)
-        kf = 2.0 * math.sqrt((2.0 ** gamma - 1.0) / gamma)
-    half = math.ceil(3.0 * fwhm)
-    rule = GL4 if fwhm <= 5 else [(0.0, 2.0)]
-    cx, cy = round(pos[0]), round(pos[1])
-    pts = [(cx + i, cy + j) for j in range(-half, half + 1) for i in range(-half, half + 1)]
-    th = [pos[0], pos[1], 1000.0, 0.0, lam, 0.0, lam]
-    hs = [1e-5, 1e-5, 1e-3, 1e-5, lam * 1e-5, lam * 1e-5, lam * 1e-5]
-
-    def model(t, p):
-        return t[3] + t[2] * pix4(dens, p[0], p[1], t[0], t[1], t[4], t[5], t[6], rule)
-
-    jac = []
-    for p in pts:
-        row = []
-        for i in range(7):
-            tp = th[:]
-            tm = th[:]
-            tp[i] += hs[i]
-            tm[i] -= hs[i]
-            row.append((model(tp, p) - model(tm, p)) / (2.0 * hs[i]))
-        jac.append(row)
-
-    def shape_q(a, b, c2):
-        d = a * c2 - b * b
-        return [kf * d ** -0.25, (c2 - a) / (a + c2), -2.0 * b / (a + c2)]
-
-    base = shape_q(lam, 0.0, lam)
-    gq = []
-    for k in range(3):
-        row = []
-        for i in range(3):
-            v = [lam, 0.0, lam]
-            v[i] += lam * 1e-6
-            row.append((shape_q(*v)[k] - base[k]) / (lam * 1e-6))
-        gq.append(row)
-
-    def analyse(idx):
-        jr = [[r[i] for i in idx] for r in jac]
-        n = len(idx)
-        cov = inverse([[sum(r[a] * r[b] for r in jr) for b in range(n)] for a in range(n)])
-        sh = [idx.index(4), idx.index(5), idx.index(6)]
-
-        def qvar(k):
-            return sum(gq[k][a] * gq[k][b] * cov[sh[a]][sh[b]] for a in range(3) for b in range(3))
-
-        def qbias(vec):
-            jt = [sum(jr[q][a] * vec[q] for q in range(len(pts))) for a in range(n)]
-            bv = [sum(cov[a][b] * jt[b] for b in range(n)) for a in range(n)]
-            return [sum(gq[k][a] * bv[sh[a]] for a in range(3)) for k in range(3)]
-        return qvar, qbias
-
-    qv_fix, qb_fix = analyse([0, 1, 2, 4, 5, 6])
-    bc = qb_fix([DB_M2] * len(pts))
-    g_fix = max(abs(bc[k]) / math.sqrt(qv_fix(k)) for k in range(3))
-    qv, qb = analyse([0, 1, 2, 3, 4, 5, 6])
-    kappa = max(math.sqrt(qv(k) / qv_fix(k)) for k in range(3))
-    xs = [p[0] for p in pts]
-    ys = [p[1] for p in pts]
-    pos_q = [0.0, 0.0, 0.0]
-    neg_q = [0.0, 0.0, 0.0]
-    var_map = [0.0, 0.0, 0.0]
-    for jx in range(math.floor(min(xs) / cell) - 1, math.floor(max(xs) / cell) + 2):
-        for jy in range(math.floor(min(ys) / cell) - 1, math.floor(max(ys) / cell) + 2):
-            vec = [max(0.0, 1.0 - abs(p[0] - jx * cell) / cell) * max(0.0, 1.0 - abs(p[1] - jy * cell) / cell) for p in pts]
-            if max(vec) == 0.0:
-                continue
-            bq = qb(vec)
-            for k in range(3):
-                if bq[k] > 0.0:
-                    pos_q[k] += bq[k] * e_node
-                else:
-                    neg_q[k] -= bq[k] * e_node
-                var_map[k] += bq[k] ** 2 * (math.pi / 2.0) / n_node
-    sys_q = [max(pos_q[k], neg_q[k]) for k in range(3)]   # spostamento di H-SRC in [0, E_j] su ogni nodo
-    r1 = max(sys_q[k] / math.sqrt(qv(k)) for k in range(3))
-    rm = max(math.sqrt(var_map[k] / qv(k)) for k in range(3))
-    return g_fix, kappa, r1, rm
-
-
-def fmt(x, nd):
-    return f"{x:.{nd}f}".replace(".", ",")
-
-
-def sec_psfgrid():
-    global GL4, DB_M2
-    GL4 = gl_nodes(4)
-    DB_M2 = bisect_increasing(phi_cdf, 1.0 / (2.0 * 0.99), 0.0, 2.0, 80)
-    worst_all = 0.0
-    for fam, gamma, label in PROFILES:
-        nstar, kap, sysr, mapr = [], [], [], []
-        for fwhm in GRID_FWHM:
-            side = 2 * math.ceil(3.0 * fwhm) + 1
-            g_fix = None
-            worst_k = worst_r = worst_m = 0.0
-            for c0 in (32, 64):
-                cp = max(c0, 2 * side)
-                for pos in ((19.3, 25.7), (0.5 * cp + 0.3, 0.5 * cp - 0.2), (0.4, 0.3)):
-                    g, k, r1, rm = psf_case(fam, gamma, fwhm, cp, DB_M2, pos, cp * cp)
-                    g_fix = g if g_fix is None else max(g_fix, g)
-                    worst_k = max(worst_k, k)
-                    worst_r = max(worst_r, r1)
-                    worst_m = max(worst_m, rm)
-            worst_all = max(worst_all, worst_r)
-            nstar.append(str(math.floor((0.5 / g_fix) ** 2)))
-            kap.append(fmt(worst_k, 2))
-            sysr.append(fmt(10.0 * worst_r, 2))
-            mapr.append(fmt(worst_m, 3))
-            print(f"{label} FWHM {fwhm}, stampo {side}: κ = {worst_k:.3f}, σ_sys/σ_stat (1 stella) = {worst_r:.4f}, "
-                  f"σ_map/σ_stat = {worst_m:.4f}")
-            check(worst_k <= KAPPA_MAX, f"{label} FWHM {fwhm}: κ = {worst_k} oltre {KAPPA_MAX}")
-        for name, cells in (("prima: stelle utilizzabili `N*`", nstar), ("dopo: costo `κ` sulla σ di forma", kap),
-                            ("dopo: `σ_sys/σ_stat` con 100 stelle", sysr), ("dopo: `σ_map/σ_stat` per stella", mapr)):
-            row = f"| {label} | {name} | " + " | ".join(cells) + " |"
-            print(row)
-            check(row in contract_lines(), f"riga della tabella di §4.5 assente o diversa: {row}")
-    print(f"massimo di σ_sys/σ_stat per una stella sulla griglia: {worst_all:.4f}")
-    vcheck(worst_all, "0,10", "con una stella `σ_sys ≤")
-    vcheck(KAPPA_MAX, "1,3", "`κ ≤")
 
 
 # --- quadratura ---------------------------------------------------------------------------------------------------
@@ -571,7 +424,7 @@ def sec_compact():
         return ((2.0 * phi_cdf(0.5 / s) - 1.0) / (2.0 * phi_cdf(1.5 / s) - 1.0)) ** 2
     for fwhm, lit in ((1.0, "0,5795"), (1.2, "0,4566"), (1.5, "0,3343")):
         print(f"FWHM minima {fwhm} px: R_c = {rc_of(fwhm):.5f}")
-        vcheck(rc_of(fwhm), lit, "Rigetto dei compatti")
+        vcheck(rc_of(fwhm), lit, "Fatto: per una stella con rapporto vero")
     check(rc_of(1.2) < 0.5 < rc_of(1.0), "R_c non separa i cosmici di due pixel fra 1.0 e 1.2 px")
 
 
@@ -652,6 +505,21 @@ def ceil_div(a, b):
     return -(-a // b)
 
 
+Q_S = 512
+PSF_RECORD_KEYS = ("background_adu", "background_sigma_adu", "flux_adu", "flux_sigma_adu", "id", "wing_level_adu",
+                   "wing_level_sigma", "x", "y")
+
+
+def psf_record_max():
+    """Byte massimi del record di una stella in `astro.psf.v1` (JSON canonico RFC 8785): graffe, chiavi fra virgolette
+    con i due punti, virgole fra i campi e la virgola fra record; 8 numeri f64 nella forma più corta di ECMAScript
+    (al più 25 caratteri: in `[10⁻⁶; 10⁻⁵)` la forma è decimale fissa, segno, `0.`, 5 zeri e 17 cifre; la forma
+    esponenziale arriva a 24, segno, 17 cifre, punto, `e-308`) e l'identificativo intero (al più 16 cifre, < 2^53)."""
+    fixed = 2 + sum(len(k) + 3 for k in PSF_RECORD_KEYS) + (len(PSF_RECORD_KEYS) - 1) + 1
+    longest = max(len("-0.0000012345678901234567"), len("-1.2345678901234567e-308"))
+    return fixed, fixed + 8 * longest + 16, longest
+
+
 def plan(w, h, cfa, n_c, m, c, r_k, r_bytes, p_bytes, cores=4, big_m=1048576, tile_rows=None):
     s = w * h
     s_q = ceil_div(w, 2) * ceil_div(h, 2)
@@ -664,26 +532,33 @@ def plan(w, h, cfa, n_c, m, c, r_k, r_bytes, p_bytes, cores=4, big_m=1048576, ti
     bkg = 64 * (ceil_div(w_d, c) * ceil_div(h_d, c) + cfa * ceil_div(ceil_div(w, 2), c) * ceil_div(ceil_div(h, 2), c))
     kt = 16 * (2 * r_k + 1) ** 2
     r_in = 160 * r_bytes
-    cells_d = ceil_div(w_d, c) * ceil_div(h_d, c)
-    msk = 4 * ceil_div(ceil_div(s_d, 8), 3) + 256 * cells_d
-    out = n_c * 2048 + (1 << 20) + msk
+    out = n_c * (2048 + Q_S) + (1 << 20)
     shared = p_bytes + r_in + a_d + cand + res + bkg + g_n + kt + out + big_m
-    m_p = 3 * m - 2
     t_flt = 16 * w
-    t_bkg = 16 * max(c, 2 * m_p) ** 2
+    t_bkg = 16 * c * c
     t_fit = 8 * m * m * (5 + 2 * 8)
-    t_psf = 8 * m_p * m_p * (5 + 2 * 8)
+    t_psf = 8 * m * m * (9 + 2 * 8)
     per_task = max(t_flt, t_bkg, t_fit, t_psf) + (1 << 14)
     if tile_rows is None:
         tile_rows = min(64, max(1, ceil_div(h, 16)))
     t_b = ceil_div(h, tile_rows)
     t_s = max(t_b, ceil_div(w, c) * ceil_div(h, c), n_c)
-    return dict(shared=shared, per_task=per_task, s_min=shared + per_task, t_s=t_s, cores=cores)
+    return dict(shared=shared, per_task=per_task, s_min=shared + per_task, t_s=t_s, cores=cores, out=out, s_d=s_d, s_q=s_q,
+                a_d=a_d, cand=cand, res=res, g_n=g_n, bkg=bkg, kt=kt, r_in=r_in, t_flt=t_flt, t_bkg=t_bkg, t_fit=t_fit,
+                t_psf=t_psf, t_b=t_b, tile_rows=tile_rows, cells=ceil_div(w, c) * ceil_div(h, c), p=p_bytes, big_m=big_m)
 
 
 def adr06_has(row):
+    """Il testo `row` compare nella sezione «Estensione M3.e» di ADR-06 (dal suo titolo al titolo `## ` successivo)."""
     with open(os.path.join(ROOT, "docs", "contracts", "ADR-06-budget-scheduler.md"), encoding="utf-8") as f:
-        return row in f.read()
+        text = f.read()
+    head = "\n## Estensione M3.e"
+    start = text.find(head)
+    if start < 0:
+        FAILS.append("ADR-06: sezione «Estensione M3.e» assente")
+        return False
+    end = text.find("\n## ", start + len(head))
+    return row in text[start:end if end >= 0 else len(text)]
 
 
 def grp(v):
@@ -696,6 +571,17 @@ def grp(v):
 
 
 def sec_memory():
+    fixed, rec, longest = psf_record_max()
+    print(f"record di una stella di astro.psf.v1: {fixed} byte fissi, al più {rec} byte; Q_s = {Q_S}")
+    check(fixed == 128, f"byte fissi del record diversi da 128: {fixed}")
+    check(rec <= Q_S, f"record di una stella ({rec} byte) oltre Q_s = {Q_S}")
+    vcheck(float(rec), "344", "Dimensione: il record di una stella ammessa")
+    check(any(f"`Q_s = {Q_S}`" in seg for seg in segments("Dimensione: il record di una stella ammessa")), f"Q_s = {Q_S} non scritto in C-04 §7.1")
+    check(adr06_has(f"`Q_s = {Q_S}`"), f"Q_s = {Q_S} non scritto in ADR-06, «Estensione M3.e»")
+    check(any(f"di al più {longest} caratteri" in seg for seg in segments("Dimensione: il record di una stella ammessa")),
+          f"lunghezza massima di un f64 ({longest}) non scritta in C-04 §7.1")
+    check(adr06_has(f"al più {rec} byte: 128 di chiavi e separatori, 8 numeri f64 di al più {longest} caratteri"),
+          f"record di {rec} byte e f64 di {longest} caratteri non scritti in ADR-06, «Estensione M3.e»")
     p = 3 * 2880 + 4000320 + 2001600 + 4000320 + 10 ** 6 * (4 + 2 + 4)
     check(p == 20010880, f"P diverso da ADR-06: {p}")
     mono = plan(1000, 1000, 0, 10000, 15, 64, 4, 4096, p)
@@ -704,26 +590,57 @@ def sec_memory():
     c16m3 = plan(1000, 1000, 0, 10000, 3, 16, 4, 4096, p)
     big = 209715200
     for name, pl in (("mono", mono), ("CFA", cfa), ("c = 16", c16), ("c = 16, m = 3", c16m3)):
-        print(f"{name}: shared_s = {pl['shared']}, per_task_s = {pl['per_task']}, S_min = {pl['s_min']}")
+        print(f"{name}: OUT = {pl['out']}, shared_s = {pl['shared']}, per_task_s = {pl['per_task']}, S_min = {pl['s_min']}")
     for value, lit in ((mono["s_min"], grp(mono["s_min"])), (cfa["s_min"], grp(cfa["s_min"]))):
-        rows = [ln for ln in contract_lines() if "Fatto (V, `memory`)" in ln and lit in ln]
+        rows = [seg for seg in segments("Fatto (V, `memory`)") if lit in seg]
         check(bool(rows), f"S_min {value} non scritto come {lit} nella riga (V, memory) di C-04")
+    two = mono["shared"] + 2 * mono["per_task"]
+    w_ec = min(4, mono["t_s"], (big - mono["shared"]) // mono["per_task"])
     expect = [
+        f"`OUT` = 10 000·(2048 + 512) + 1 048 576 = {grp(mono['out'])}",
+        f"`shared_s` = {grp(mono['shared'])}",
+        f"`per_task_s` = 65 536 + 16 384 = {grp(mono['per_task'])}",
+        f"`shared_s` = {grp(cfa['shared'])}; `per_task_s` = {grp(cfa['per_task'])}; `S_min` = {grp(cfa['s_min'])}",
+        f"`shared_s` = {grp(c16['shared'])}",
         f"| ea | {grp(mono['s_min'])} | — | `whole`, workers 1, `peak` {grp(mono['s_min'])}, sotto working set: sì |",
+        f"| eb | {grp(mono['s_min'] - 1)} | — | stop, `minimum_feasible_bytes` {grp(mono['s_min'])} |",
+        f"| ec | 209 715 200 | — | workers min(4, 10 000, floor({grp(big - mono['shared'])} / {grp(mono['per_task'])}) = "
+        f"{(big - mono['shared']) // mono['per_task']}) = {w_ec}, `peak` = `working_set` = {grp(mono['shared'] + w_ec * mono['per_task'])}, sotto working set: no |",
+        f"| ed | {grp(two)} | — | workers min(4, 10 000, floor({grp(two - mono['shared'])} / {grp(mono['per_task'])}) = 2) = 2, `peak` {grp(two)}, sotto working set: sì |",
+        f"| ee | {grp(mono['s_min'])} | workers 2 espliciti | stop, `peak` {grp(two)} |",
         f"| ef | {grp(cfa['s_min'])} | CFA | `whole`, workers 1, `peak` {grp(cfa['s_min'])} |",
+        f"| eg | {grp(cfa['s_min'] - 1)} | CFA | stop, `minimum_feasible_bytes` {grp(cfa['s_min'])} |",
+        f"| eh | 209 715 200 | `c` = 16 | workers 4, `per_task_s` {grp(c16['per_task'])}, `peak` {grp(c16['shared'] + 4 * c16['per_task'])} |",
+        f"| ei | 209 715 200 | `c` = 16, `m` = 3 | workers 4, `per_task_s` {grp(c16m3['per_task'])}, `peak` {grp(c16m3['shared'] + 4 * c16m3['per_task'])} |",
+        f"| ej | 209 715 200 | `tile_rows` 10 | `T_b` = 100, `T_s` 10 000, workers 4, `peak` {grp(mono['shared'] + 4 * mono['per_task'])} |",
     ]
-    for name, pl, label in (("ec", mono, "—"), ("eh", c16, "`c` = 16"), ("ei", c16m3, "`c` = 16, `m` = 3")):
-        workers = min(4, pl["t_s"], (big - pl["shared"]) // pl["per_task"])
-        peak = pl["shared"] + workers * pl["per_task"]
-        print(f"{name}: workers {workers}, peak {peak}")
-        check(adr06_has(f"`peak` = `working_set` = {grp(peak)}") if name == "ec" else adr06_has(f"`peak` {grp(peak)} |"),
-              f"caso {name} di ADR-06 diverso: peak {grp(peak)}")
+    def g(v):
+        return str(v) if v < 10000 else grp(v)
+
+    mo, cf, c6, c3 = mono, cfa, c16, c16m3
+    expect += [
+        f"- Mono (`stars_cfa` = 0): `A_d` = 10^6·20 + 4·{g(mo['s_d'] // 2)} = {g(mo['a_d'])}; `CAND` = {g(mo['cand'])}; "
+        f"`RES` = 10 000·2048 = {g(mo['res'])}; `G_n` = {g(mo['g_n'])}; `BKG` = 64·16·16 = {g(mo['bkg'])}; `KT` = 16·81 = {g(mo['kt'])}; "
+        f"`R_in` = 160·4096 = {g(mo['r_in'])}; `OUT` = 10 000·(2048 + {Q_S}) + 1 048 576 = {g(mo['out'])}; `shared_s` = "
+        + " + ".join(g(mo[k]) for k in ('p', 'r_in', 'a_d', 'cand', 'res', 'bkg', 'g_n', 'kt', 'out', 'big_m'))
+        + f", cioè `shared_s` = {g(mo['shared'])}; `T_flt` = {g(mo['t_flt'])}, `T_bkg` = 16·64² = {g(mo['t_bkg'])}, "
+        f"`T_fit` = 8·225·21 = {g(mo['t_fit'])}, `T_psf` = 8·225·25 = {g(mo['t_psf'])}; `per_task_s` = {g(mo['t_bkg'])} + 16 384 = "
+        f"{g(mo['per_task'])}; con `t` = min(64, max(1, ceil(1000/16))) = {mo['tile_rows']}: `T_b` = {mo['t_b']}, celle {mo['cells']}, "
+        f"`T_s` = max({mo['t_b']}, {mo['cells']}, 10 000) = {g(mo['t_s'])}; `S_min` = {g(mo['s_min'])}.",
+        f"- CFA (`stars_cfa` = 1): `A_d` = {g(cf['s_d'])}·20 + 4·{g(cf['s_d'] // 2)} + 18·{g(cf['s_q'])} = {g(cf['a_d'])}; "
+        f"`BKG` = 64·(8·8 + 8·8) = {g(cf['bkg'])}; `shared_s` = {g(cf['shared'])}; `per_task_s` = {g(cf['per_task'])}; `S_min` = {g(cf['s_min'])}",
+        f"- `c` = 16: `BKG` = 64·63·63 = {g(c6['bkg'])}, `T_bkg` = 16·16² = {g(c6['t_bkg'])}, `T_psf` domina: "
+        f"`per_task_s` = {g(c6['t_psf'])} + 16 384 = {g(c6['per_task'])}; `shared_s` = {g(c6['shared'])} (cella 16: ceil(1000/16) = 63).",
+        f"- `c` = 16, `m` = 3: `T_fit` = 8·9·21 = {g(c3['t_fit'])}, `T_psf` = 8·9·25 = {g(c3['t_psf'])}, `T_bkg` = 16·16² = {g(c3['t_bkg'])}, "
+        f"`T_flt` domina: `per_task_s` = {g(c3['t_flt'])} + 16 384 = {g(c3['per_task'])}.",
+    ]
+    check(mo['per_task'] - (1 << 14) == mo['t_bkg'] and c6['per_task'] - (1 << 14) == c6['t_psf'] and c3['per_task'] - (1 << 14) == c3['t_flt'], "termine dominante di per_task_s diverso dal testo")
     for row in expect:
-        check(adr06_has(row), f"riga di ADR-06 assente o diversa: {row}")
-    check(adr06_has(f"| ed | {grp(mono['shared'] + 2 * mono['per_task'])} |"), "caso ed di ADR-06 diverso")
+        print(row)
+        check(adr06_has(row), f"testo di ADR-06 assente o diverso: {row}")
 
 
-SECTIONS = dict(costanti=sec_costanti, phi=sec_phi, noise=sec_noise, clamped=sec_clamped, psfbkg=sec_psfbkg, psfgrid=sec_psfgrid,
+SECTIONS = dict(costanti=sec_costanti, phi=sec_phi, noise=sec_noise, clamped=sec_clamped, psfbkg=sec_psfbkg,
                 fpref=sec_fpref, quad=sec_quad, compact=sec_compact, score=sec_score, memory=sec_memory)
 
 
