@@ -33,3 +33,22 @@ B16	sonnet	sonnet
 B17	sonnet	sonnet
 S2c	sonnet	sonnet
 E8t	opus	opus
+C0b	opus	opus
+C2a	opus	opus
+C2b	opus	opus
+C3	sonnet	sonnet
+C4	opus	opus
+C4v	sonnet	sonnet
+C5	opus	opus
+C6	opus	opus
+C7	sonnet	sonnet
+C8	sonnet	sonnet
+C9r	sonnet	sonnet
+C9	opus	opus
+C10	opus	opus
+C11a	opus	opus
+C11b	sonnet	sonnet
+C12	sonnet	sonnet
+C13	sonnet	sonnet
+# Deviazione dichiarata (DI-M3 punto 98): E0c di M3.e, sezione G-PSF di C-04, autore Fable dopo tre giri di Opus senza chiusura.
+M3e-E0c	fable	fable

@@ -141,13 +141,13 @@ prepare_junit() {
   fi
 }
 
-# Tracciabilità ID del piano → test, per stadio (M2, M3.a, M3.b, M3.j): informativa; TRACE_STRICT=1 la rende bloccante.
+# Tracciabilità ID del piano → test, per stadio (M2, M3.a, M3.b, M3.c, M3.d, M3.e, M3.g, M3.h, M3.j): informativa; TRACE_STRICT=1 la rende bloccante.
 # Il junit del preset dev contiene solo i test `fast`: i `slow` risultano mancanti finché non si usa il junit release.
 # Un'uscita dello strumento senza riepilogo è un errore dello strumento, distinto da una copertura mancante.
 step_trace() {
   prepare_junit require
   local entry stage rest map out trace_status
-  for entry in "M2:tests/trace/M2.tsv:trace-check.txt" "M3.a:tests/trace/M3a.tsv:trace-check-m3a.txt" "M3.b:tests/trace/M3b.tsv:trace-check-m3b.txt" "M3.j:tests/trace/M3j.tsv:trace-check-m3j.txt"; do
+  for entry in "M2:tests/trace/M2.tsv:trace-check.txt" "M3.a:tests/trace/M3a.tsv:trace-check-m3a.txt" "M3.b:tests/trace/M3b.tsv:trace-check-m3b.txt" "M3.c:tests/trace/M3c.tsv:trace-check-m3c.txt" "M3.d:tests/trace/M3d.tsv:trace-check-m3d.txt" "M3.e:tests/trace/M3e.tsv:trace-check-m3e.txt" "M3.g:tests/trace/M3g.tsv:trace-check-m3g.txt" "M3.h:tests/trace/M3h.tsv:trace-check-m3h.txt" "M3.j:tests/trace/M3j.tsv:trace-check-m3j.txt"; do
     stage="${entry%%:*}"
     rest="${entry#*:}"
     map="${rest%%:*}"
