@@ -48,6 +48,7 @@ while [ $# -gt 0 ]; do
       done
       python3 -S tools/check_shards.py selftest
       tools/mutate.sh --selftest
+      tools/heavy.sh --selftest
       echo "check selftest: ok"
       exit 0 ;;
     --step)
